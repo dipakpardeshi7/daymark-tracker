@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<learning-paths>
+  <subject id="javascript" title="JavaScript" description="Learn browser programming" order="1">
+    <topic id="objects" title="Objects &amp; properties" description="Create and read JavaScript objects" order="6" resource-url="https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Object_basics">
+      <exercise id="obj-01" title="Create a book object" description="Add title, author, and year properties" status="To do" />
+      <exercise id="obj-02" title="Print object keys" description="Use Object.keys to list every key" status="To do" />
+    </topic>
+  </subject>
+  <subject id="typescript" title="TypeScript" description="Learn types and interfaces" order="2">
+    <topic id="ts-generics" title="Generics" description="Write reusable typed functions" order="2">
+      <exercise id="ts-generic-01" title="Create a generic identity function" description="Return the input value with its type preserved" status="To do" />
+    </topic>
+  </subject>
+  <subject id="jenkins" title="Jenkins" description="Learn build pipelines" order="3">
+    <topic id="jenkins-jobs" title="Jobs &amp; builds" description="Create and run a Jenkins job" order="2">
+      <exercise id="jenkins-job-01" title="Create a freestyle job" description="Configure a job that runs a simple shell command" status="To do" />
+    </topic>
+  </subject>
+</learning-paths>
+
