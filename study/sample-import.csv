@@ -1,0 +1,6 @@
+subject_id,subject_title,subject_description,subject_order,topic_id,topic_title,topic_description,topic_order,topic_resource_url,exercise_id,exercise_title,exercise_description,exercise_solution,exercise_github_url,exercise_notes,exercise_status
+javascript,JavaScript,Learn browser programming,1,objects,Objects & properties,Create and read JavaScript objects,6,https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Object_basics,obj-01,Create a book object,Add title author and year properties,,,,To do
+javascript,JavaScript,Learn browser programming,1,objects,Objects & properties,Create and read JavaScript objects,6,https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Object_basics,obj-02,Print object keys,Use Object.keys to list every key,,,,To do
+typescript,TypeScript,Learn types and interfaces,2,ts-generics,Generics,Write reusable typed functions,2,,ts-generic-01,Create a generic identity function,Return the input value with its type preserved,,,,To do
+jenkins,Jenkins,Learn build pipelines,3,jenkins-jobs,Jobs & builds,Create and run a Jenkins job,2,,jenkins-job-01,Create a freestyle job,Configure a job that runs a simple shell command,,,,To do
+
