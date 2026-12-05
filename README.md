@@ -4,7 +4,7 @@ A daily goal, task, and learning tracker made with HTML, CSS, and vanilla JavaSc
 
 ## Access and privacy
 
-The access code is `1995`. On a static site this is only a convenience lock: visitors can inspect the JavaScript, find the code, and bypass the screen. Do not use it to protect sensitive information. A private GitHub repository does not make a GitHub Pages site private. For real site access control, use a host with server-side authentication or GitHub Enterprise Cloud's private Pages feature.
+The access code is initially `1995` and is saved in each browser's LocalStorage. On a static site this is only a convenience lock: visitors can inspect the JavaScript, find the default code, and bypass the screen. LocalStorage data is also readable by someone with access to that browser. Do not use the code to protect sensitive information. A private GitHub repository does not make a GitHub Pages site private. For real site access control, use a host with server-side authentication or GitHub Enterprise Cloud's private Pages feature.
 
 ## Syncing laptop and phone
 
@@ -21,5 +21,5 @@ Use **Check updates** to fetch and merge the latest available data into the curr
 
 ## Publishing
 
-The repository should be private. On the current GitHub account, Pages is disabled for private repositories and asks for an upgrade or public visibility. Ordinary GitHub Pages sites are publicly accessible; the `1995` screen does not change that. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
+GitHub Pages requires this repository to be public on the current GitHub account. The Pages site and its source files are publicly accessible; the `1995` screen does not change that. Personal goals, tasks, and reports remain in each browser's LocalStorage unless a sync service is connected. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
 
