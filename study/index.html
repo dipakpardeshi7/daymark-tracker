@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1021">
   <title>Daymark Study · Learning paths</title>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <script>if(new URLSearchParams(location.search).has('embedded'))document.documentElement.classList.add('embedded');</script>
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <div class="preview-strip"><strong>✦ Daymark Study</strong><span>Subjects · topics · exercises · progress</span><a href="../index.html">← Back to tracker</a></div>
@@ -44,6 +45,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="app.js"></script>
   <script src="github-import.js"></script>
+  <script>if(document.documentElement.classList.contains('embedded')){const sendHeight=()=>parent.postMessage({type:'daymark-study-height',height:Math.ceil(document.body.scrollHeight)},location.origin);new ResizeObserver(sendHeight).observe(document.body);window.addEventListener('load',sendHeight);sendHeight();}</script>
 </body>
 </html>
 
