@@ -4,14 +4,14 @@ A daily goal, task, and learning tracker made with HTML, CSS, and vanilla JavaSc
 
 ## Access and privacy
 
-The access code is initially `1995` and is saved in each browser's LocalStorage. On a static site this is only a convenience lock: visitors can inspect the JavaScript, find the default code, and bypass the screen. LocalStorage data is also readable by someone with access to that browser. Do not use the code to protect sensitive information. A private GitHub repository does not make a GitHub Pages site private. For real site access control, use a host with server-side authentication or GitHub Enterprise Cloud's private Pages feature.
+The tracker has no site password. The repository and GitHub Pages site are public. Goals, tasks, and reports are kept in each browser's LocalStorage and are not uploaded to GitHub. Someone with access to that browser can read its LocalStorage data.
 
 ## Syncing laptop and phone
 
 LocalStorage does not sync between devices. To enable the included optional sync path:
 
 1. Create a private Supabase project and run `supabase-setup.sql` in its SQL Editor.
-2. In Supabase Authentication, create an email/password user for yourself. Use a strong password distinct from the four-digit access code.
+2. In Supabase Authentication, create an email/password user for yourself. Use a strong password.
 3. Put the project's URL and **publishable/anon** key into the `CLOUD` object at the top of `script.js`. Never use a secret or service-role key in browser code.
 4. Open the tracker on each device, select **Sync devices**, and sign in with the same email/password.
 
@@ -21,5 +21,5 @@ Use **Check updates** to fetch and merge the latest available data into the curr
 
 ## Publishing
 
-GitHub Pages requires this repository to be public on the current GitHub account. The Pages site and its source files are publicly accessible; the `1995` screen does not change that. Personal goals, tasks, and reports remain in each browser's LocalStorage unless a sync service is connected. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
+GitHub Pages requires this repository to be public on the current GitHub account. The Pages site and its source files are publicly accessible. Personal goals, tasks, and reports remain in each browser's LocalStorage unless a sync service is connected. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
 
