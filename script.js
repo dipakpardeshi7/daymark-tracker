@@ -30,6 +30,7 @@ const goalOptions = (current='',allLabel='No goal') => option('',allLabel,curren
 function save() {
   localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   $('#sync-status').textContent = auth ? 'Syncing…' : 'Saved on this device';
+  $('#manual-sync-status').textContent = auth ? 'Saved locally; syncing…' : 'Saved on this device. Connect sync to share changes.';
   if(auth && CLOUD.url) { clearTimeout(syncTimer); syncTimer=setTimeout(syncCloud,600); }
 }
 function recurrenceApplies(template,key) {
@@ -139,8 +140,8 @@ async function refreshAuth() {
   auth=await response.json();
   sessionStorage.setItem('daymark-auth',JSON.stringify(auth));
 }
-async function syncCloud() {
-  if(!auth || !cloudReady()) return;
+async function syncCloud({send=true}={}) {
+  if(!auth || !cloudReady()) return {ok:false,message:'Connect your sync account first.'};
   if(syncInFlight) return syncInFlight;
   let needsAnotherPass=false;
   syncInFlight=(async()=>{
@@ -148,8 +149,9 @@ async function syncCloud() {
       await refreshAuth();
       const rows=await cloudRequest(`/rest/v1/tracker_data?user_id=eq.${encodeURIComponent(auth.user.id)}&select=content`);
       const remote=rows[0]?.content||blank();
+      const before=JSON.stringify(mergeData(data,data));
       const merged=mergeData(data,remote);
-      if(!rows.length || JSON.stringify(merged)!==JSON.stringify(mergeData(remote,remote))) {
+      if(send && (!rows.length || JSON.stringify(merged)!==JSON.stringify(mergeData(remote,remote)))) {
         await cloudRequest('/rest/v1/tracker_data?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:{user_id:auth.user.id,content:merged,updated_at:new Date().toISOString()}});
       }
       const final=mergeData(data,merged);
@@ -158,11 +160,28 @@ async function syncCloud() {
       localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
       materialize(today());render();
       $('#sync-status').textContent='Synced across devices';
-    } catch(e) { $('#sync-status').textContent='Sync failed';console.error(e); }
+      const message=send?'Tracker updated. Other devices will see these changes when they check or refresh.':before!==JSON.stringify(final)?'Latest data loaded onto this device.':'This device already has the latest available data.';
+      $('#manual-sync-status').textContent=message;
+      return {ok:true,changed:before!==JSON.stringify(final),message};
+    } catch(e) { $('#sync-status').textContent='Sync failed';console.error(e);const message=e.message||'Sync failed. Try again.';$('#manual-sync-status').textContent=message;return {ok:false,message}; }
   })();
-  try { await syncInFlight; } finally { syncInFlight=null;if(needsAnotherPass)setTimeout(syncCloud,0); }
+  try { return await syncInFlight; } finally { syncInFlight=null;if(needsAnotherPass)setTimeout(syncCloud,0); }
 }
-function showSync() { $('#sync-content').innerHTML=cloudReady()?auth?`<p class="notice">Signed in as ${escapeHtml(auth.user.email)}. Changes sync after you save them.</p><div class="modal-actions"><button class="button secondary" id="sync-now">Sync now</button><button class="button danger" id="sign-out">Sign out</button></div>`:`<p class="help">Sign in with the same account on your laptop and phone to share tasks and reports.</p><form id="sync-form" class="sync-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required minlength="6" autocomplete="current-password"></label><p id="sync-error" class="error"></p><button class="button primary" type="submit">Sign in & sync</button></form>`:`<p class="notice">Cross-device sync needs a hosted data service. The tracker currently saves on this device. Connect a Supabase project to enable account sign-in and automatic sync.</p>`; $('#sync-dialog').showModal(); }
+function showSync() { $('#sync-content').innerHTML=cloudReady()?auth?`<p class="notice">Signed in as ${escapeHtml(auth.user.email)}. Use Check updates or Update tracker above the dashboard to sync manually.</p><div class="modal-actions"><button class="button danger" id="sign-out">Sign out</button></div>`:`<p class="help">Sign in with the same account on your laptop and phone to share tasks and reports.</p><form id="sync-form" class="sync-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required minlength="6" autocomplete="current-password"></label><p id="sync-error" class="error"></p><button class="button primary" type="submit">Sign in & sync</button></form>`:`<p class="notice">Cross-device sync needs a hosted data service. The tracker currently saves on this device. Connect a Supabase project to enable account sign-in and automatic sync.</p>`; $('#sync-dialog').showModal(); }
+async function manualSync(send) {
+  if(!cloudReady() || !auth) {
+    $('#manual-sync-status').textContent='Connect your sync account to share data between devices.';
+    showSync();return;
+  }
+  const buttons=[$('#check-updates'),$('#update-tracker')];
+  buttons.forEach(button=>button.disabled=true);
+  $('#manual-sync-status').textContent=send?'Updating tracker…':'Checking for updates…';
+  try {
+    if(syncInFlight) await syncInFlight;
+    const result=await syncCloud({send});
+    $('#manual-sync-status').textContent=result.message;
+  } finally { buttons.forEach(button=>button.disabled=false); }
+}
 async function signIn(event) { event.preventDefault(); const form=new FormData(event.currentTarget); $('#sync-error').textContent=''; try { auth=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:{email:form.get('email'),password:form.get('password')}}); sessionStorage.setItem('daymark-auth',JSON.stringify(auth)); await syncCloud(); $('#sync-dialog').close(); } catch(e) { $('#sync-error').textContent=e.message; } }
 async function restoreAuth() { if(!cloudReady())return; try { auth=JSON.parse(sessionStorage.getItem('daymark-auth')||'null'); if(auth)await syncCloud(); }catch {auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-status').textContent='Sign in to sync';} }
 
@@ -175,9 +194,11 @@ $('#report-form').addEventListener('submit',e=>{e.preventDefault();const task=da
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))e.target.closest('dialog').close();});
 $('#header-add').addEventListener('click',()=>openEditor('task'));
 $('#header-sync').addEventListener('click',showSync);
+$('#check-updates').addEventListener('click',()=>manualSync(false));
+$('#update-tracker').addEventListener('click',()=>manualSync(true));
 $('#sync-button').addEventListener('click',showSync);
 $('#sync-content').addEventListener('submit',e=>{if(e.target.id==='sync-form')signIn(e);});
-$('#sync-content').addEventListener('click',async e=>{if(e.target.id==='sync-now'){await syncCloud();$('#sync-dialog').close();}if(e.target.id==='sign-out'){auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';}});
+$('#sync-content').addEventListener('click',e=>{if(e.target.id==='sign-out'){auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';$('#manual-sync-status').textContent='Saved on this device. Connect sync to share changes.';}});
 window.addEventListener('focus',()=>{if(auth)syncCloud();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth)syncCloud();});
 setInterval(()=>{if(auth&&!document.hidden)syncCloud();},30000);
