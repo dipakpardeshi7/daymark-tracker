@@ -8,20 +8,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="lock" class="lock-screen">
-    <form id="lock-form" class="lock-card">
-      <div class="brand-mark">✦</div>
-      <p class="eyebrow">PERSONAL WORKSPACE</p>
-      <h1>Welcome to Daymark</h1>
-      <p class="muted">Enter your access code to open your tracker.</p>
-      <label for="access-code">Access code</label>
-      <input id="access-code" type="password" inputmode="numeric" autocomplete="off" required autofocus>
-      <p id="lock-error" class="error" role="alert"></p>
-      <button class="button primary full" type="submit">Log in</button>
-    </form>
-  </div>
-
-  <div id="app" class="app-shell" hidden>
+  <div id="app" class="app-shell">
     <aside class="sidebar">
       <div class="brand"><span class="brand-mark">✦</span><span>Daymark</span></div>
       <div class="nav-caption">WORKSPACE</div>
@@ -33,7 +20,7 @@
         <button data-page="calendar" class="nav-item">▦ <span>Calendar</span></button>
         <button data-page="progress" class="nav-item">◴ <span>My Progress</span></button>
       </nav>
-      <div class="sidebar-bottom"><button id="sync-button" class="nav-item">↗ <span>Sync devices</span></button><button id="lock-button" class="nav-item">⇥ <span>Lock tracker</span></button></div>
+      <div class="sidebar-bottom"><button id="sync-button" class="nav-item">↗ <span>Sync devices</span></button></div>
     </aside>
     <main class="main-content">
       <header class="topbar"><div><p class="eyebrow">YOUR DAILY WORKSPACE</p><h1 id="page-title">Dashboard</h1><p id="page-subtitle" class="muted"></p></div><div class="header-actions"><span id="sync-status" class="sync-status">Saved on this device</span><button id="header-sync" class="button secondary">↗ Sync</button><button id="header-add" class="button primary">+ New task</button></div></header>
