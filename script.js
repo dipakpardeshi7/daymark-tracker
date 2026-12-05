@@ -13,7 +13,7 @@ const blank = () => ({goals:[],tasks:[],templates:[],notes:[],categories:[],dele
 let data;
 try { data = {...blank(),...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')}; } catch { data=blank(); }
 if(!Array.isArray(data.notes))data.notes=[];
-let page='dashboard', selectedDate=today(), pendingRange='all', pendingGoal='', pendingPriority='', auth=null, editing=null, reporting=null, syncTimer, syncInFlight, studySubjectId='';
+let page='dashboard', selectedDate=today(), pendingRange='all', pendingGoal='', pendingPriority='', auth=null, editing=null, reporting=null, syncTimer, syncInFlight, studySubjectId='', githubActivity=null;
 const touch = (item) => { item.updatedAt=new Date().toISOString(); return item; };
 const goalById = (goalId) => data.goals.find(g=>g.id===goalId);
 const goalName = (goalId) => goalById(goalId)?.title || 'No goal';
@@ -87,7 +87,10 @@ function studyReminder(){
   const study=studyForReport(),linked=new Set(study.sessions.map(session=>session.sourceTaskId).filter(Boolean));
   const minutes=study.sessions.filter(session=>session.date===today()).reduce((sum,session)=>sum+(Number(session.minutes)||0),0)+data.tasks.filter(task=>task.report&&!linked.has(task.id)&&(task.report.date||task.date)===today()).reduce((sum,task)=>sum+Math.round(Number(task.report.hours||0)*60),0);
   const due=study.topics.filter(topic=>{const dates=[topic.reviewedAt,...study.sessions.filter(s=>s.topicId===topic.id).map(s=>s.date)].filter(Boolean).sort();return dates.length&&addDays(dates.at(-1),3)<=today();});
-  return `<section class="card study-reminder"><div><span class="eyebrow">KEEP YOUR SKILLS MOVING</span><h2>Study today</h2><p>${minutes?`${formatDuration(minutes)} logged today`:'No study time logged today'} · ${due.length} topic${due.length===1?'':'s'} ready for revision</p></div><button class="button secondary" data-go="study">Open Study ↗</button></section>`;
+  const checked=githubActivity?.checked_date===today()?githubActivity:null;
+  const repositories=checked?.repositories||[],active=repositories.filter(repo=>repo.pushes>0).length;
+  const activity=checked?`<p>10 PM GitHub check: ${active} of ${repositories.length} submitted repos had push activity today.</p>`:'';
+  return `<section class="card study-reminder"><div><span class="eyebrow">KEEP YOUR SKILLS MOVING</span><h2>Study today</h2><p>${minutes?`${formatDuration(minutes)} logged today`:'No study time logged today'} · ${due.length} topic${due.length===1?'':'s'} ready for revision</p>${activity}</div><button class="button secondary" data-go="study">Open Study ↗</button></section>`;
 }
 function dashboard() {
   const tasks=dateTasks(today()).filter(actionable), done=tasks.filter(completed).length, active=data.goals.filter(g=>g.status==='Active');
@@ -170,7 +173,12 @@ function progressPage() {
   const reportDates=[...new Set(learned.map(t=>t.report.date||t.date))].sort().reverse();
   return `<div class="stats-grid">${stat('Goals completed',data.goals.filter(g=>g.status==='Completed').length,'All time','◎')}${stat('Tasks completed',data.tasks.filter(completed).length,'All time','✓')}${stat('Total study time',formatDuration(sum(sessions)),'Sessions and learning reports','◴')}${stat('Today’s completion',`${percent(dateTasks(now))}%`,'Planned tasks','↗')}</div><div class="layout-two"><section><div class="section-heading"><h2>Study time</h2></div><div class="card panel"><div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">${[['Today',sessions.filter(s=>s.date===now)],['This week',sessions.filter(s=>s.date>=weekStart&&s.date<=now)],['This month',sessions.filter(s=>s.date>=monthStart&&s.date<=now)]].map(([label,items])=>`<div><div class="stat-label">${label}</div><div class="stat-value" style="font-size:1.35rem">${formatDuration(sum(items))}</div></div>`).join('')}</div><h3 style="margin-top:26px">Last 7 days</h3><div class="chart-bars">${days.map(day=>`<div class="bar-col"><div class="bar" style="height:${Math.max(2,sum(sessions.filter(s=>s.date===day))/max*115)}px" title="${prettyDate(day)}: ${formatDuration(sum(sessions.filter(s=>s.date===day)))}"></div>${prettyDate(day,{weekday:'short'})}</div>`).join('')}</div></div><div class="section-heading"><h2>Recent sessions</h2></div>${sessions.length?sessions.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8).map(s=>`<div class="card report-card"><strong>${prettyDate(s.date)} · ${formatDuration(s.minutes)}</strong><p>${escapeHtml(s.summary||'Study session')}</p></div>`).join(''):empty('No study time yet','Log a Study session or complete a learning task.')}</section><section><div class="section-heading"><h2>Learning reports</h2></div>${reportDates.length?reportDates.map(day=>`<h3 style="font-size:.85rem;color:#9ca9ca;margin:14px 0 0">${prettyDate(day)}</h3>${learned.filter(t=>(t.report.date||t.date)===day).map(reportCard).join('')}`).join(''):empty('No learning reports yet','Complete a learning task and submit its report.')}</section></div>`;
 }
-function render() { $('#content').innerHTML=page==='study'?`<iframe id="study-frame" class="study-frame" title="Study subjects and exercises" src="study/index.html?embedded=1&v=3${studySubjectId?`&subject=${encodeURIComponent(studySubjectId)}`:''}" loading="eager"></iframe>`:({dashboard,goals:goalsPage,tasks:tasksPage,pending:pendingPage,calendar:calendarPage,notes:notesPage,progress:progressPage}[page])(); }
+function githubActivityPanel(){
+  if(!githubActivity)return '';
+  const repositories=Array.isArray(githubActivity.repositories)?githubActivity.repositories:[];
+  return `<section class="card panel github-activity"><div class="section-heading"><h2>GitHub activity · ${prettyDate(githubActivity.checked_date)}</h2></div><p class="muted">Checked at 10 PM. Repository pushes show activity, but do not prove who wrote the code.</p>${repositories.length?`<div class="list">${repositories.map(item=>`<div class="list-row"><div><strong>${escapeHtml(item.repo)}</strong><p>${item.status==='checked'?`${Number(item.pushes)||0} push${item.pushes===1?'':'es'} today`:escapeHtml(item.status||'Could not check')}</p></div></div>`).join('')}</div>`:'<p>No solved exercises have submitted repositories yet.</p>'}</section>`;
+}
+function render() { $('#content').innerHTML=page==='study'?`<iframe id="study-frame" class="study-frame" title="Study subjects and exercises" src="study/index.html?embedded=1&v=3${studySubjectId?`&subject=${encodeURIComponent(studySubjectId)}`:''}" loading="eager"></iframe>`:page==='progress'?`${githubActivityPanel()}${progressPage()}`:({dashboard,goals:goalsPage,tasks:tasksPage,pending:pendingPage,calendar:calendarPage,notes:notesPage}[page])(); }
 
 function openEditor(type,item=null) {
   editing={type,id:item?.id||null};
@@ -256,6 +264,7 @@ async function syncCloud({send=true}={}) {
       data=final;
       localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
       if(final.study)localStorage.setItem('daymark-study-v1',JSON.stringify(final.study));
+      try { const checks=await cloudRequest(`/rest/v1/github_activity?user_id=eq.${encodeURIComponent(auth.user.id)}&select=checked_date,checked_at,repositories&order=checked_date.desc&limit=1`); githubActivity=checks[0]||null; } catch { githubActivity=null; }
       materialize(today());if(page!=='study')render();
       $('#sync-status').textContent='Synced across devices';
       const message=send?'Tracker updated across devices.':before!==JSON.stringify(final)?'Latest data loaded onto this device.':'This device already has the latest available data.';
@@ -317,7 +326,7 @@ $('#backup-button').addEventListener('click',()=>downloadBackup());
 $('#restore-button').addEventListener('click',()=>$('#restore-file').click());
 $('#restore-file').addEventListener('change',e=>restoreBackup(e.target.files[0]));
 $('#sync-content').addEventListener('submit',e=>{if(e.target.id==='sync-form')signIn(e);else if(e.target.id==='register-form')registerAccount(e);});
-$('#sync-content').addEventListener('click',e=>{if(e.target.id==='google-sign-in')googleSignIn();else if(e.target.id==='sign-out'){auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';}});
+$('#sync-content').addEventListener('click',e=>{if(e.target.id==='google-sign-in')googleSignIn();else if(e.target.id==='sign-out'){auth=null;githubActivity=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';render();}});
 window.addEventListener('focus',()=>{if(auth)syncCloud();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth)syncCloud();});
 setInterval(()=>{if(auth&&!document.hidden)syncCloud();},30000);
