@@ -60,11 +60,12 @@ function materialize(until=today()) {
 function setPage(next) {
   page=next;
   document.querySelectorAll('[data-page]').forEach(button=>button.classList.toggle('active',button.dataset.page===page));
-  const names={dashboard:'Dashboard',goals:'My Goals',tasks:'Daily Tasks',pending:'Pending Tasks',calendar:'Calendar',progress:'My Progress'};
+  $('.main-content').classList.toggle('study-mode',page==='study');
+  const names={dashboard:'Dashboard',goals:'My Goals',tasks:'Daily Tasks',pending:'Pending Tasks',calendar:'Calendar',progress:'My Progress',study:'Study'};
   $('#page-title').textContent=names[page];
-  $('#page-subtitle').textContent=page==='dashboard'?new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}):({goals:'Keep your bigger goals in view',tasks:'Plan the work that moves you forward',pending:'Pick up where you left off',calendar:'Browse your work, day by day',progress:'A clear view of your learning'}[page]);
-  $('#header-add').hidden=page==='goals';
-  materialize(page==='calendar'||page==='tasks'?selectedDate:today());
+  $('#page-subtitle').textContent=page==='dashboard'?new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}):({goals:'Keep your bigger goals in view',tasks:'Plan the work that moves you forward',pending:'Pick up where you left off',calendar:'Browse your work, day by day',progress:'A clear view of your learning',study:'Subjects, topics, and exercises'}[page]);
+  $('#header-add').hidden=page==='goals'||page==='study';
+  if(page!=='study') materialize(page==='calendar'||page==='tasks'?selectedDate:today());
   render();
 }
 function stat(label,value,note,icon='◈') { return `<div class="card stat-card"><span class="stat-icon">${icon}</span><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`; }
@@ -96,7 +97,7 @@ function progressPage() {
   const reportDates=[...new Set(learned.map(t=>t.date))].sort().reverse();
   return `<div class="stats-grid">${stat('Goals completed',data.goals.filter(g=>g.status==='Completed').length,'All time','◎')}${stat('Tasks completed',data.tasks.filter(completed).length,'All time','✓')}${stat('Total study time',formatHours(hours(learned)),'Logged in reports','◴')}${stat('Today’s completion',`${percent(dateTasks(now))}%`,'Planned tasks','↗')}</div><div class="layout-two"><section><div class="section-heading"><h2>Study hours</h2></div><div class="card panel"><div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">${[['Today',daily],['This week',weekly],['This month',monthly]].map(([label,items])=>`<div><div class="stat-label">${label}</div><div class="stat-value" style="font-size:1.35rem">${formatHours(hours(items))}</div></div>`).join('')}</div><h3 style="margin-top:26px">Last 7 days</h3><div class="chart-bars">${days.map(d=>`<div class="bar-col"><div class="bar" style="height:${Math.max(2,hours(learned.filter(t=>t.date===d))/max*115)}px" title="${prettyDate(d)}: ${formatHours(hours(learned.filter(t=>t.date===d)))}"></div>${prettyDate(d,{weekday:'short'})}</div>`).join('')}</div></div></section><section><div class="section-heading"><h2>Learning history</h2></div>${reportDates.length?reportDates.map(d=>`<h3 style="font-size:.85rem;color:#65738c;margin:14px 0 0">${prettyDate(d)}</h3>${learned.filter(t=>t.date===d).map(reportCard).join('')}`).join(''):empty('No learning history yet','Complete a learning task and submit its report.')}</section></div>`;
 }
-function render() { $('#content').innerHTML=({dashboard,goals:goalsPage,tasks:tasksPage,pending:pendingPage,calendar:calendarPage,progress:progressPage}[page])(); }
+function render() { $('#content').innerHTML=page==='study'?'<iframe id="study-frame" class="study-frame" title="Study subjects and exercises" src="study/index.html?embedded=1" loading="eager"></iframe>':({dashboard,goals:goalsPage,tasks:tasksPage,pending:pendingPage,calendar:calendarPage,progress:progressPage}[page])(); }
 
 function openEditor(type,item=null) {
   editing={type,id:item?.id||null};
@@ -176,6 +177,7 @@ async function signIn(event) { event.preventDefault(); const form=new FormData(e
 async function restoreAuth() { if(!cloudReady())return; try { auth=JSON.parse(sessionStorage.getItem('daymark-auth')||'null'); if(auth)await syncCloud(); }catch {auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-status').textContent='Sign in to sync';} }
 
 $('#navigation').addEventListener('click',e=>{const button=e.target.closest('[data-page]');if(button)setPage(button.dataset.page);});
+window.addEventListener('message',e=>{const frame=$('#study-frame');if(e.origin!==location.origin||e.source!==frame?.contentWindow||e.data?.type!=='daymark-study-height')return;const height=Number(e.data.height);if(Number.isFinite(height)&&height>0)frame.style.height=`${Math.min(Math.max(height+2,500),50000)}px`;});
 $('#content').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; if(b.dataset.go)setPage(b.dataset.go); else if(b.hasAttribute('data-new-goal'))openEditor('goal');else if(b.hasAttribute('data-new-task'))openEditor('task');else if(b.dataset.editGoal)openEditor('goal',goalById(b.dataset.editGoal));else if(b.dataset.editTask)openEditor('task',data.tasks.find(t=>t.id===b.dataset.editTask));else if(b.dataset.deleteGoal)deleteGoal(b.dataset.deleteGoal);else if(b.dataset.deleteTask)deleteTask(b.dataset.deleteTask);else if(b.dataset.deleteTemplate)deleteTemplate(b.dataset.deleteTemplate);else if(b.dataset.shiftDate){selectedDate=addDays(selectedDate,Number(b.dataset.shiftDate));materialize(selectedDate);render();}else if(b.hasAttribute('data-today')){selectedDate=today();render();}else if(b.dataset.range){pendingRange=b.dataset.range;render();}});
 $('#content').addEventListener('change',e=>{const el=e.target;if(el.dataset.complete)completeTask(data.tasks.find(t=>t.id===el.dataset.complete));else if(el.id==='date-picker'){selectedDate=el.value;materialize(selectedDate);render();}else if(el.id==='pending-goal'){pendingGoal=el.value;render();}else if(el.id==='pending-priority'){pendingPriority=el.value;render();}});
 $('#editor-fields').addEventListener('change',e=>{if(e.target.id==='frequency')recurrenceFields();else if(e.target.id==='task-category'){const field=$('#new-category-field');field.hidden=e.target.value!=='__new__';if(!field.hidden)field.querySelector('input').focus();}});
