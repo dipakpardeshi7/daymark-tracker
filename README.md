@@ -17,6 +17,8 @@ LocalStorage does not sync between devices. To enable the included optional sync
 
 Each device keeps a local copy. The app syncs after edits, when it regains focus, and every 30 seconds while open. Goals, tasks, schedules, and deletions are merged by their latest change time. Edits made at the same instant on separate devices can still conflict; the latest edit to that item wins. The app needs internet access to exchange changes, then keeps a local copy for offline use.
 
+Use **Check updates** to fetch and merge the latest available data into the current device. Use **Update tracker** to send this device's changes to the sync service. Both buttons explain when account setup or sign-in is needed and report the result after you press them.
+
 ## Publishing
 
 The repository should be private. On the current GitHub account, Pages is disabled for private repositories and asks for an upgrade or public visibility. Ordinary GitHub Pages sites are publicly accessible; the `1995` screen does not change that. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
