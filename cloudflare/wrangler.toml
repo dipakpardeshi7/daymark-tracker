@@ -1,0 +1,8 @@
+name = "daymark-github-activity"
+main = "worker.js"
+compatibility_date = "2026-12-05"
+
+# 16:30 UTC is 22:00 in India (IST).
+[triggers]
+crons = ["30 16 * * *"]
+
