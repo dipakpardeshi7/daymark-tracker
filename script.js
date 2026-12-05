@@ -10,10 +10,11 @@ const addDays = (key,n) => { const date=parseDate(key); date.setDate(date.getDat
 const prettyDate = (key, options={month:'short',day:'numeric',year:'numeric'}) => parseDate(key).toLocaleDateString(undefined,options);
 const escapeHtml = (value='') => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const id = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-const blank = () => ({goals:[],tasks:[],templates:[]});
+const blank = () => ({goals:[],tasks:[],templates:[],deleted:{}});
 let data;
 try { data = {...blank(),...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')}; } catch { data=blank(); }
-let page='dashboard', selectedDate=today(), pendingRange='all', pendingGoal='', pendingPriority='', auth=null, editing=null, reporting=null, syncTimer;
+let page='dashboard', selectedDate=today(), pendingRange='all', pendingGoal='', pendingPriority='', auth=null, editing=null, reporting=null, syncTimer, syncInFlight;
+const touch = (item) => { item.updatedAt=new Date().toISOString(); return item; };
 const goalById = (goalId) => data.goals.find(g=>g.id===goalId);
 const goalName = (goalId) => goalById(goalId)?.title || 'No goal';
 const completed = (task) => Boolean(task.completedAt);
@@ -29,7 +30,7 @@ const goalOptions = (current='',allLabel='No goal') => option('',allLabel,curren
 function save() {
   localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   $('#sync-status').textContent = auth ? 'Syncing…' : 'Saved on this device';
-  if(auth && CLOUD.url) { clearTimeout(syncTimer); syncTimer=setTimeout(pushCloud,600); }
+  if(auth && CLOUD.url) { clearTimeout(syncTimer); syncTimer=setTimeout(syncCloud,600); }
 }
 function recurrenceApplies(template,key) {
   if(key<template.start || (template.end && key>template.end)) return false;
@@ -46,7 +47,7 @@ function materialize(until=today()) {
     let key=template.start, limit=0;
     while(key<=until && limit++<3660) {
       if(recurrenceApplies(template,key) && !data.tasks.some(t=>t.templateId===template.id && t.date===key)) {
-        data.tasks.push({id:id(),templateId:template.id,title:template.title,description:template.description,goalId:template.goalId,date:key,minutes:template.minutes,kind:template.kind,priority:template.priority,completedAt:null,report:null}); changed=true;
+        data.tasks.push(touch({id:`${template.id}:${key}`,templateId:template.id,title:template.title,description:template.description,goalId:template.goalId,date:key,minutes:template.minutes,kind:template.kind,priority:template.priority,completedAt:null,report:null})); changed=true;
       }
       key=addDays(key,1);
     }
@@ -103,38 +104,83 @@ function openEditor(type,item=null) {
   $('#editor-fields input[name="title"]').focus();
 }
 function recurrenceFields() { const f=$('#frequency')?.value, box=$('#recurrence-fields'); if(!box)return; box.innerHTML=f==='weekly'?`<label>Repeat on weekdays</label><div class="toolbar">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day,i)=>`<label style="white-space:nowrap"><input type="checkbox" name="weekday" value="${i}" style="width:auto;margin-right:5px">${day}</label>`).join('')}</div><label>End date (optional)<input name="end" type="date"></label>`:f==='custom'?`<label>Repeat every N days<input name="interval" type="number" min="1" max="365" value="2" required></label><label>End date (optional)<input name="end" type="date"></label>`:f==='daily'?`<label>End date (optional)<input name="end" type="date"></label>`:''; }
-function completeTask(task) { if(completed(task)) { task.completedAt=null; task.report=null; save();render();return; } if(task.kind==='learning') { reporting=task.id; $('#report-title').textContent=task.title; $('#report-form').reset(); $('#report-dialog').showModal(); return; } task.completedAt=new Date().toISOString(); save();render(); }
+function completeTask(task) { if(completed(task)) { task.completedAt=null; task.report=null; touch(task);save();render();return; } if(task.kind==='learning') { reporting=task.id; $('#report-title').textContent=task.title; $('#report-form').reset(); $('#report-dialog').showModal(); return; } task.completedAt=new Date().toISOString(); touch(task);save();render(); }
 function submitEditor(event) {
   event.preventDefault(); const form=event.currentTarget, values=Object.fromEntries(new FormData(form).entries());
-  if(editing.type==='goal') { if(values.target<values.start) return alert('Target date must be on or after the start date.'); const goal={id:editing.id||id(),title:values.title.trim(),description:values.description.trim(),start:values.start,target:values.target,category:values.category.trim(),status:values.status}; if(editing.id) Object.assign(goalById(editing.id),goal); else data.goals.push(goal); }
-  else { const task={title:values.title.trim(),description:values.description.trim(),goalId:values.goalId,date:values.date,minutes:Number(values.minutes),priority:values.priority,kind:values.kind}; if(editing.id) { const old=data.tasks.find(t=>t.id===editing.id); if(old.templateId && old.date!==task.date){ const template=data.templates.find(t=>t.id===old.templateId); if(template) template.skippedDates=[...(template.skippedDates||[]),old.date]; } if(old.completedAt && task.kind==='learning' && !old.report) old.completedAt=null; Object.assign(old,task); } else if(values.frequency==='once') data.tasks.push({id:id(),...task,templateId:null,completedAt:null,report:null}); else { const days=[...form.querySelectorAll('[name="weekday"]:checked')].map(input=>Number(input.value)); if(values.frequency==='weekly'&&!days.length)return alert('Select at least one weekday.'); if(values.end&&values.end<values.date)return alert('End date must be on or after the task date.'); data.templates.push({id:id(),...task,start:values.date,end:values.end||'',frequency:values.frequency,days,interval:Number(values.interval)||1,skippedDates:[]}); materialize(values.date>today()?values.date:today()); } }
+  if(editing.type==='goal') { if(values.target<values.start) return alert('Target date must be on or after the start date.'); const goal=touch({id:editing.id||id(),title:values.title.trim(),description:values.description.trim(),start:values.start,target:values.target,category:values.category.trim(),status:values.status}); if(editing.id) Object.assign(goalById(editing.id),goal); else data.goals.push(goal); }
+  else { const task={title:values.title.trim(),description:values.description.trim(),goalId:values.goalId,date:values.date,minutes:Number(values.minutes),priority:values.priority,kind:values.kind}; if(editing.id) { const old=data.tasks.find(t=>t.id===editing.id); if(old.templateId && old.date!==task.date){ const template=data.templates.find(t=>t.id===old.templateId); if(template){template.skippedDates=[...(template.skippedDates||[]),old.date];touch(template);} } if(old.completedAt && task.kind==='learning' && !old.report) old.completedAt=null; Object.assign(old,touch(task)); } else if(values.frequency==='once') data.tasks.push(touch({id:id(),...task,templateId:null,completedAt:null,report:null})); else { const days=[...form.querySelectorAll('[name="weekday"]:checked')].map(input=>Number(input.value)); if(values.frequency==='weekly'&&!days.length)return alert('Select at least one weekday.'); if(values.end&&values.end<values.date)return alert('End date must be on or after the task date.'); data.templates.push(touch({id:id(),...task,start:values.date,end:values.end||'',frequency:values.frequency,days,interval:Number(values.interval)||1,skippedDates:[]})); materialize(values.date>today()?values.date:today()); } }
   save(); $('#editor-dialog').close(); render();
 }
-function deleteTask(taskId) { const task=data.tasks.find(t=>t.id===taskId); if(!task || !confirm(`Delete “${task.title}”${task.templateId?' for this date':''}?`))return; if(task.templateId){const template=data.templates.find(t=>t.id===task.templateId);if(template)template.skippedDates=[...(template.skippedDates||[]),task.date];} data.tasks=data.tasks.filter(t=>t.id!==taskId); save();render(); }
-function deleteGoal(goalId) { const goal=goalById(goalId); if(!goal||!confirm(`Delete “${goal.title}”? Its tasks will remain without an associated goal.`))return; data.goals=data.goals.filter(g=>g.id!==goalId); data.tasks.forEach(t=>{if(t.goalId===goalId)t.goalId='';}); data.templates.forEach(t=>{if(t.goalId===goalId)t.goalId='';}); save();render(); }
-function deleteTemplate(templateId) { const template=data.templates.find(t=>t.id===templateId); if(!template||!confirm(`Stop the recurring schedule for “${template.title}”? Existing daily tasks will remain.`))return; data.templates=data.templates.filter(t=>t.id!==templateId); save();render(); }
+function deleteTask(taskId) { const task=data.tasks.find(t=>t.id===taskId); if(!task || !confirm(`Delete “${task.title}”${task.templateId?' for this date':''}?`))return; if(task.templateId){const template=data.templates.find(t=>t.id===task.templateId);if(template){template.skippedDates=[...(template.skippedDates||[]),task.date];touch(template);}} data.deleted[taskId]=new Date().toISOString();data.tasks=data.tasks.filter(t=>t.id!==taskId); save();render(); }
+function deleteGoal(goalId) { const goal=goalById(goalId); if(!goal||!confirm(`Delete “${goal.title}”? Its tasks will remain without an associated goal.`))return; data.deleted[goalId]=new Date().toISOString();data.goals=data.goals.filter(g=>g.id!==goalId); data.tasks.forEach(t=>{if(t.goalId===goalId){t.goalId='';touch(t);}}); data.templates.forEach(t=>{if(t.goalId===goalId){t.goalId='';touch(t);}}); save();render(); }
+function deleteTemplate(templateId) { const template=data.templates.find(t=>t.id===templateId); if(!template||!confirm(`Stop the recurring schedule for “${template.title}”? Existing daily tasks will remain.`))return; data.deleted[templateId]=new Date().toISOString();data.templates=data.templates.filter(t=>t.id!==templateId); save();render(); }
 
 // Supabase is optional until the owner supplies a project URL and publishable key.
 function cloudReady(){return Boolean(CLOUD.url&&CLOUD.anonKey);}
 async function cloudRequest(path,options={}) { const response=await fetch(`${CLOUD.url}${path}`,{...options,headers:{apikey:CLOUD.anonKey,'Content-Type':'application/json',...(auth?{Authorization:`Bearer ${auth.access_token}`}:{}),...options.headers},body:options.body?JSON.stringify(options.body):undefined}); if(!response.ok){const problem=await response.json().catch(()=>({}));throw new Error(problem.msg||problem.message||problem.error_description||`Sync failed (${response.status})`);} return response.status===204?null:response.json(); }
-async function pushCloud() { if(!auth)return; try { await cloudRequest('/rest/v1/tracker_data?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:{user_id:auth.user.id,content:data,updated_at:new Date().toISOString()}}); $('#sync-status').textContent='Synced across devices'; } catch(e) { $('#sync-status').textContent='Sync failed'; console.error(e); } }
-async function pullCloud() { const rows=await cloudRequest(`/rest/v1/tracker_data?user_id=eq.${encodeURIComponent(auth.user.id)}&select=content`); if(rows.length) { data={...blank(),...rows[0].content}; localStorage.setItem(STORAGE_KEY,JSON.stringify(data)); } else await pushCloud(); materialize(today());render();$('#sync-status').textContent='Synced across devices'; }
+function mergeData(local,remote) {
+  const merged=blank();
+  for(const [key,value] of Object.entries({...remote.deleted,...local.deleted}))
+    merged.deleted[key]=[local.deleted?.[key],remote.deleted?.[key]].filter(Boolean).sort().at(-1);
+  for(const type of ['goals','tasks','templates']) {
+    const byId=new Map();
+    for(const item of [...(remote[type]||[]),...(local[type]||[])]) {
+      const previous=byId.get(item.id);
+      if(!previous || (item.updatedAt||'')>=(previous.updatedAt||'')) byId.set(item.id,item);
+    }
+    merged[type]=[...byId.values()].filter(item=>!merged.deleted[item.id] || merged.deleted[item.id]<(item.updatedAt||'')).sort((a,b)=>a.id.localeCompare(b.id));
+  }
+  return merged;
+}
+async function refreshAuth() {
+  if(!auth?.expires_at || auth.expires_at*1000>Date.now()+60000) return;
+  const response=await fetch(`${CLOUD.url}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{apikey:CLOUD.anonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:auth.refresh_token})});
+  if(!response.ok) throw new Error('Your sync session expired. Sign in again.');
+  auth=await response.json();
+  sessionStorage.setItem('daymark-auth',JSON.stringify(auth));
+}
+async function syncCloud() {
+  if(!auth || !cloudReady()) return;
+  if(syncInFlight) return syncInFlight;
+  let needsAnotherPass=false;
+  syncInFlight=(async()=>{
+    try {
+      await refreshAuth();
+      const rows=await cloudRequest(`/rest/v1/tracker_data?user_id=eq.${encodeURIComponent(auth.user.id)}&select=content`);
+      const remote=rows[0]?.content||blank();
+      const merged=mergeData(data,remote);
+      if(!rows.length || JSON.stringify(merged)!==JSON.stringify(mergeData(remote,remote))) {
+        await cloudRequest('/rest/v1/tracker_data?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:{user_id:auth.user.id,content:merged,updated_at:new Date().toISOString()}});
+      }
+      const final=mergeData(data,merged);
+      needsAnotherPass=JSON.stringify(final)!==JSON.stringify(merged);
+      data=final;
+      localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+      materialize(today());render();
+      $('#sync-status').textContent='Synced across devices';
+    } catch(e) { $('#sync-status').textContent='Sync failed';console.error(e); }
+  })();
+  try { await syncInFlight; } finally { syncInFlight=null;if(needsAnotherPass)setTimeout(syncCloud,0); }
+}
 function showSync() { $('#sync-content').innerHTML=cloudReady()?auth?`<p class="notice">Signed in as ${escapeHtml(auth.user.email)}. Changes sync after you save them.</p><div class="modal-actions"><button class="button secondary" id="sync-now">Sync now</button><button class="button danger" id="sign-out">Sign out</button></div>`:`<p class="help">Sign in with the same account on your laptop and phone to share tasks and reports.</p><form id="sync-form" class="sync-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required minlength="6" autocomplete="current-password"></label><p id="sync-error" class="error"></p><button class="button primary" type="submit">Sign in & sync</button></form>`:`<p class="notice">Cross-device sync needs a hosted data service. The tracker currently saves on this device. Connect a Supabase project to enable account sign-in and automatic sync.</p>`; $('#sync-dialog').showModal(); }
-async function signIn(event) { event.preventDefault(); const form=new FormData(event.currentTarget); $('#sync-error').textContent=''; try { auth=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:{email:form.get('email'),password:form.get('password')}}); sessionStorage.setItem('daymark-auth',JSON.stringify(auth)); await pullCloud(); $('#sync-dialog').close(); } catch(e) { $('#sync-error').textContent=e.message; } }
-async function restoreAuth() { if(!cloudReady())return; try { auth=JSON.parse(sessionStorage.getItem('daymark-auth')||'null'); if(auth?.expires_at && auth.expires_at*1000<Date.now()+60000) { auth=await cloudRequest('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:auth.refresh_token}});sessionStorage.setItem('daymark-auth',JSON.stringify(auth)); } if(auth)await pullCloud(); }catch {auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-status').textContent='Sign in to sync';} }
+async function signIn(event) { event.preventDefault(); const form=new FormData(event.currentTarget); $('#sync-error').textContent=''; try { auth=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:{email:form.get('email'),password:form.get('password')}}); sessionStorage.setItem('daymark-auth',JSON.stringify(auth)); await syncCloud(); $('#sync-dialog').close(); } catch(e) { $('#sync-error').textContent=e.message; } }
+async function restoreAuth() { if(!cloudReady())return; try { auth=JSON.parse(sessionStorage.getItem('daymark-auth')||'null'); if(auth)await syncCloud(); }catch {auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-status').textContent='Sign in to sync';} }
 
 $('#navigation').addEventListener('click',e=>{const button=e.target.closest('[data-page]');if(button)setPage(button.dataset.page);});
 $('#content').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; if(b.dataset.go)setPage(b.dataset.go); else if(b.hasAttribute('data-new-goal'))openEditor('goal');else if(b.hasAttribute('data-new-task'))openEditor('task');else if(b.dataset.editGoal)openEditor('goal',goalById(b.dataset.editGoal));else if(b.dataset.editTask)openEditor('task',data.tasks.find(t=>t.id===b.dataset.editTask));else if(b.dataset.deleteGoal)deleteGoal(b.dataset.deleteGoal);else if(b.dataset.deleteTask)deleteTask(b.dataset.deleteTask);else if(b.dataset.deleteTemplate)deleteTemplate(b.dataset.deleteTemplate);else if(b.dataset.shiftDate){selectedDate=addDays(selectedDate,Number(b.dataset.shiftDate));materialize(selectedDate);render();}else if(b.hasAttribute('data-today')){selectedDate=today();render();}else if(b.dataset.range){pendingRange=b.dataset.range;render();}});
 $('#content').addEventListener('change',e=>{const el=e.target;if(el.dataset.complete)completeTask(data.tasks.find(t=>t.id===el.dataset.complete));else if(el.id==='date-picker'){selectedDate=el.value;materialize(selectedDate);render();}else if(el.id==='pending-goal'){pendingGoal=el.value;render();}else if(el.id==='pending-priority'){pendingPriority=el.value;render();}});
 $('#editor-fields').addEventListener('change',e=>{if(e.target.id==='frequency')recurrenceFields();});
 $('#editor-form').addEventListener('submit',submitEditor);
-$('#report-form').addEventListener('submit',e=>{e.preventDefault();const task=data.tasks.find(t=>t.id===reporting),v=Object.fromEntries(new FormData(e.currentTarget).entries());task.report={learned:v.learned.trim(),topics:v.topics.trim(),hours:Number(v.hours),exercises:v.exercises.trim(),difficulties:v.difficulties.trim(),tomorrow:v.tomorrow.trim()};task.completedAt=new Date().toISOString();save();$('#report-dialog').close();render();});
+$('#report-form').addEventListener('submit',e=>{e.preventDefault();const task=data.tasks.find(t=>t.id===reporting),v=Object.fromEntries(new FormData(e.currentTarget).entries());task.report={learned:v.learned.trim(),topics:v.topics.trim(),hours:Number(v.hours),exercises:v.exercises.trim(),difficulties:v.difficulties.trim(),tomorrow:v.tomorrow.trim()};task.completedAt=new Date().toISOString();touch(task);save();$('#report-dialog').close();render();});
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))e.target.closest('dialog').close();});
 $('#header-add').addEventListener('click',()=>openEditor('task'));
 $('#header-sync').addEventListener('click',showSync);
 $('#sync-button').addEventListener('click',showSync);
 $('#sync-content').addEventListener('submit',e=>{if(e.target.id==='sync-form')signIn(e);});
-$('#sync-content').addEventListener('click',async e=>{if(e.target.id==='sync-now'){await pullCloud();$('#sync-dialog').close();}if(e.target.id==='sign-out'){auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';}});
+$('#sync-content').addEventListener('click',async e=>{if(e.target.id==='sync-now'){await syncCloud();$('#sync-dialog').close();}if(e.target.id==='sign-out'){auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';}});
+window.addEventListener('focus',()=>{if(auth)syncCloud();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth)syncCloud();});
+setInterval(()=>{if(auth&&!document.hidden)syncCloud();},30000);
 $('#lock-button').addEventListener('click',()=>{sessionStorage.removeItem('daymark-unlocked');$('#app').hidden=true;$('#lock').hidden=false;$('#access-code').value='';});
 $('#lock-form').addEventListener('submit',e=>{e.preventDefault();if($('#access-code').value!==ACCESS_CODE){$('#lock-error').textContent='Incorrect access code.';return;}sessionStorage.setItem('daymark-unlocked','1');$('#lock').hidden=true;$('#app').hidden=false;$('#lock-error').textContent='';setPage('dashboard');restoreAuth();});
 if(sessionStorage.getItem('daymark-unlocked')==='1'){$('#lock').hidden=true;$('#app').hidden=false;setPage('dashboard');restoreAuth();}
