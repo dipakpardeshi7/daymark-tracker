@@ -5,6 +5,7 @@ let state;
 let editing = null;
 let pendingImport = null;
 let view = 'home';
+let submittingExerciseId = '';
 
 function uid(prefix) {
   return `${prefix}-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)}`;
@@ -80,6 +81,12 @@ function validGitHubUrl(raw) {
   const url = validUrl(raw);
   return url && ['github.com', 'www.github.com', 'gist.github.com'].includes(new URL(url).hostname.toLowerCase()) ? url : '';
 }
+function validSubmissionUrl(raw) {
+  const url=validGitHubUrl(raw);
+  if(!url)return '';
+  const parsed=new URL(url),parts=parsed.pathname.split('/').filter(Boolean);
+  return ['github.com','www.github.com'].includes(parsed.hostname.toLowerCase())&&parts.length>=2?url:'';
+}
 function formatDate(iso) {
   if (!iso) return '';
   const [year, month, day] = iso.split('-').map(Number);
@@ -95,7 +102,7 @@ function subjectById(id) { return state.subjects.find(subject => subject.id === 
 function sortedSubjects() { return [...state.subjects].sort((a, b) => Number(a.order) - Number(b.order) || a.title.localeCompare(b.title)); }
 function subjectTopics(subjectId) { return state.topics.filter(topic => topic.subjectId === subjectId); }
 function subjectExercises(subjectId) { const ids = new Set(subjectTopics(subjectId).map(topic => topic.id)); return state.exercises.filter(ex => ids.has(ex.topicId)); }
-function subjectSessions(subjectId) { const ids = new Set(subjectTopics(subjectId).map(topic => topic.id)); return state.sessions.filter(session => ids.has(session.topicId)); }
+function subjectSessions(subjectId) { const ids = new Set(subjectTopics(subjectId).map(topic => topic.id)); return state.sessions.filter(session => session.subjectId === subjectId || ids.has(session.topicId)); }
 function sortedTopics(subjectId = state.selectedSubjectId) { return subjectTopics(subjectId).sort((a, b) => Number(a.order) - Number(b.order) || a.title.localeCompare(b.title)); }
 function inferredTechnology(title) {
   const key = String(title || '').trim().toLowerCase().replace(/\s+/g, '');
@@ -118,8 +125,9 @@ function upgradeState(saved) {
   if (!saved.subjects.some(subject => subject.id === saved.selectedSubjectId)) saved.selectedSubjectId = saved.topics.find(topic => topic.id === saved.selectedTopicId)?.subjectId || fallback;
   return saved;
 }
-function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function save(contentChanged = true) {
+  if (contentChanged) state.updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); if (contentChanged && typeof window !== 'undefined' && window.parent !== window) window.parent.postMessage({ type: 'daymark-study-changed' }, location.origin); }
   catch { alert('The browser could not save your study data. Export a backup before closing the page.'); }
 }
 function load() {
@@ -149,7 +157,7 @@ function render() {
     const subjectPercent = exercises.length ? Math.round(done / exercises.length * 100) : 0;
     const minutes = subjectSessions(subject.id).reduce((sum, session) => sum + Number(session.minutes || 0), 0);
     const initials = subject.title.split(/\s+/).map(word => word[0]).join('').slice(0, 2).toUpperCase();
-    return `<button type="button" class="subject-card tone-${index % 4}" data-action="open-subject" data-id="${esc(subject.id)}"><span class="subject-card-top"><span class="subject-glyph">${esc(initials)}</span><span class="subject-open">↗</span></span><strong>${esc(subject.title)}</strong><span class="subject-description">${esc(subject.description || 'Your own learning path')}</span><span class="subject-card-stats"><span>${topics.length} topics</span><span>${done} / ${exercises.length} exercises</span><span>${formatMinutes(minutes)} studied</span></span><span class="subject-progress"><i style="width:${subjectPercent}%"></i></span><span class="subject-percent">${subjectPercent}% exercises solved</span></button>`;
+    return `<div class="subject-card tone-${index % 4}" data-subject-id="${esc(subject.id)}"><button type="button" class="subject-drag-handle" data-drag-subject="${esc(subject.id)}" aria-label="Move ${esc(subject.title)}; use arrow keys or drag" title="Drag to reorder, or use arrow keys">⠿</button><button type="button" class="subject-card-open" data-action="open-subject" data-id="${esc(subject.id)}"><span class="subject-card-top"><span class="subject-glyph">${esc(initials)}</span><span class="subject-open">↗</span></span><strong>${esc(subject.title)}</strong><span class="subject-description">${esc(subject.description || 'Your own learning path')}</span><span class="subject-card-stats"><span>${topics.length} topics</span><span>${done} / ${exercises.length} exercises</span><span>${formatMinutes(minutes)} studied</span></span><span class="subject-progress"><i style="width:${subjectPercent}%"></i></span><span class="subject-percent">${subjectPercent}% exercises solved</span></button></div>`;
   }).join('') || '<div class="panel empty"><strong>No study subjects yet</strong>Use “New subject” to create your first technology path.</div>';
   const subject = subjectById(state.selectedSubjectId);
   const subjectEx = subject ? subjectExercises(subject.id) : [], subjectDone = subjectEx.filter(ex => ex.status === 'Solved').length;
@@ -161,6 +169,7 @@ function render() {
     return `<button type="button" class="topic-row ${topic.id === state.selectedTopicId ? 'selected' : ''} ${exercises.length && done === exercises.length ? 'finished' : ''}" data-action="select-topic" data-id="${esc(topic.id)}"><span class="topic-mark">${exercises.length && done === exercises.length ? '✓' : String(index + 1).padStart(2, '0')}</span><span class="topic-copy"><strong>${esc(topic.title)}</strong><small>${done} of ${exercises.length} exercises solved</small></span><span class="topic-arrow">›</span></button>`;
   }).join('') || '<div class="empty"><strong>No topics yet</strong>Add the first topic for this subject.</div>';
   renderTopic(); renderSessions(); renderReview();
+  if(typeof window!=='undefined'&&window.parent!==window)window.parent.postMessage({type:'daymark-study-route',subjectId:view==='subject'?state.selectedSubjectId:''},location.origin);
 }
 function renderTopic() {
   const topic = topicById(state.selectedTopicId);
@@ -168,8 +177,10 @@ function renderTopic() {
   const exercises = topicExercises(topic.id), done = exercises.filter(ex => ex.status === 'Solved').length;
   const percent = exercises.length ? Math.round(done / exercises.length * 100) : 0;
   const link = validUrl(topic.resourceUrl);
-  $('#topic-detail').innerHTML = `<div class="detail-head"><div><p class="eyebrow">SELECTED TOPIC</p><h2>${esc(topic.title)}</h2><p>${esc(topic.description) || 'Add a short description of what you want to learn.'}</p></div><div class="detail-actions"><button type="button" class="text-action" data-action="edit-topic" data-id="${esc(topic.id)}">Edit</button><button type="button" class="text-action" data-action="delete-topic" data-id="${esc(topic.id)}">Delete</button></div></div><div class="detail-progress"><div class="progress-track"><i style="width:${percent}%"></i></div><span>${done} of ${exercises.length} solved</span></div>${link ? `<a class="resource-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Learning resource ↗</a>` : ''}<div class="section-rule"><h3>Exercises in this topic</h3><button type="button" class="text-action" data-action="new-exercise" data-id="${esc(topic.id)}">+ Add exercise</button></div>${exercises.map(ex => `<button type="button" class="exercise-row" data-action="view-exercise" data-id="${esc(ex.id)}"><span class="status-dot ${ex.status === 'Solved' ? 'solved' : ex.status === 'In progress' ? 'progress' : ''}">${ex.status === 'Solved' ? '✓' : ex.status === 'In progress' ? '◐' : ''}</span><span class="exercise-copy"><strong>${esc(ex.title)}</strong><small>${esc(ex.status)}${ex.githubUrl ? ' · GitHub link' : ''}${ex.notes ? ' · Notes' : ''}</small></span><span class="exercise-chevron">›</span></button>`).join('') || '<div class="empty"><strong>No exercises yet</strong>Add the first exercise to this topic.</div>'}<button type="button" class="add-line" data-action="new-exercise" data-id="${esc(topic.id)}">+ Add another exercise whenever you find one</button>`;
+  const lastStudy = [topic.reviewedAt, ...state.sessions.filter(session => session.topicId === topic.id).map(session => session.date)].filter(Boolean).sort().at(-1);
+  $('#topic-detail').innerHTML = `<div class="detail-head"><div><p class="eyebrow">SELECTED TOPIC</p><h2>${esc(topic.title)}</h2><p>${esc(topic.description) || 'Add a short description of what you want to learn.'}</p></div><div class="detail-actions"><button type="button" class="text-action" data-action="edit-topic" data-id="${esc(topic.id)}">Edit</button><button type="button" class="text-action" data-action="delete-topic" data-id="${esc(topic.id)}">Delete</button></div></div><div class="topic-activity"><span>${lastStudy ? `Last studied or reviewed ${esc(formatDate(lastStudy))} · Next review ${esc(formatDate(addStudyDays(lastStudy, 3)))}` : 'No study logged yet'}</span><button type="button" class="button secondary" data-action="new-session" data-id="${esc(topic.id)}">+ Log study time</button><button type="button" class="button secondary" data-action="mark-reviewed" data-id="${esc(topic.id)}">↻ Mark reviewed today</button></div><div class="detail-progress"><div class="progress-track"><i style="width:${percent}%"></i></div><span>${done} of ${exercises.length} solved</span></div>${link ? `<a class="resource-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Learning resource ↗</a>` : ''}<div class="section-rule"><h3>Exercises in this topic</h3><button type="button" class="text-action" data-action="new-exercise" data-id="${esc(topic.id)}">+ Add exercise</button></div>${exercises.map(ex => `<button type="button" class="exercise-row" data-action="view-exercise" data-id="${esc(ex.id)}"><span class="status-dot ${ex.status === 'Solved' ? 'solved' : ex.status === 'In progress' ? 'progress' : ''}">${ex.status === 'Solved' ? '✓' : ex.status === 'In progress' ? '◐' : ''}</span><span class="exercise-copy"><strong>${esc(ex.title)}</strong><small>${esc(ex.status)}${ex.githubUrl ? ' · GitHub link' : ''}${ex.notes ? ' · Notes' : ''}</small></span><span class="exercise-chevron">›</span></button>`).join('') || '<div class="empty"><strong>No exercises yet</strong>Add the first exercise to this topic.</div>'}<button type="button" class="add-line" data-action="new-exercise" data-id="${esc(topic.id)}">+ Add another exercise whenever you find one</button>`;
 }
+function addStudyDays(iso, days) { const [year, month, day] = iso.split('-').map(Number); const value = new Date(year, month - 1, day + days); return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`; }
 function renderSessions() {
   $('#session-list').innerHTML = subjectSessions(state.selectedSubjectId).sort((a,b) => b.date.localeCompare(a.date)).slice(0,4).map(session => `<div class="session-row"><span class="session-date">${esc(formatDate(session.date))}</span><div><strong>${esc(topicById(session.topicId)?.title || 'General study')}</strong><p>${formatMinutes(session.minutes)} · ${esc(session.summary || 'Study session')}</p></div><button type="button" data-action="edit-session" data-id="${esc(session.id)}">Edit</button><button type="button" data-action="delete-session" data-id="${esc(session.id)}">Delete</button></div>`).join('') || '<div class="empty"><strong>No sessions yet</strong>Log what you studied and how long it took.</div>';
 }
@@ -196,7 +207,7 @@ function openEditor(type, id = '') {
   if (type === 'subject') {
     const subject = subjectById(id) || { title: '', description: '', order: state.subjects.length + 1 };
     heading = id ? 'Edit study subject' : 'New study subject'; kicker = 'SEPARATE LEARNING PATH';
-    html = field('Technology or subject name', 'title', subject.title, 'text', 'required maxlength="120" placeholder="e.g. Jenkins, TypeScript, Playwright"', true) + field('Description', 'description', subject.description, 'textarea', 'maxlength="2000"', true) + field('Order on overview', 'order', subject.order, 'number', 'min="1" max="999" required');
+    html = field('Technology or subject name', 'title', subject.title, 'text', 'required maxlength="120" placeholder="e.g. Jenkins, TypeScript, Playwright"', true) + field('Description', 'description', subject.description, 'textarea', 'maxlength="2000"', true);
   } else if (type === 'topic') {
     const topic = topicById(id) || { subjectId: state.selectedSubjectId, title: '', description: '', resourceUrl: '', order: sortedTopics().length + 1 };
     heading = id ? 'Edit topic' : 'New topic'; kicker = 'SUBJECT ROADMAP';
@@ -204,7 +215,7 @@ function openEditor(type, id = '') {
   } else if (type === 'exercise') {
     const ex = state.exercises.find(item => item.id === id) || { topicId: state.selectedTopicId, title: '', description: '', solution: '', githubUrl: '', notes: '', status: 'To do' };
     heading = id ? 'Edit exercise' : 'Add exercise'; kicker = 'PRACTICE';
-    html = `<div class="field wide"><label for="field-topicId">Topic</label><select id="field-topicId" name="topicId">${sortedTopics().map(topic => `<option value="${esc(topic.id)}" ${topic.id === ex.topicId ? 'selected' : ''}>${esc(topic.title)}</option>`).join('')}</select></div>` + field('Exercise title', 'title', ex.title, 'text', 'required maxlength="160"', true) + field('Description / instructions', 'description', ex.description, 'textarea', 'maxlength="5000"', true) + `<div class="field"><label for="field-status">Status</label><select id="field-status" name="status">${STATUSES.map(status => `<option ${status === ex.status ? 'selected' : ''}>${status}</option>`).join('')}</select></div>` + field('GitHub link (optional)', 'githubUrl', ex.githubUrl, 'url', 'placeholder="https://github.com/..."', true, 'Use a link to this exercise’s file, folder, commit, or pull request.') + field('Your solution (optional)', 'solution', ex.solution, 'textarea', 'maxlength="15000"', true, 'Text or code. The detail view keeps this collapsed until you open it.') + field('Notes', 'notes', ex.notes, 'textarea', 'maxlength="5000"', true, 'What was difficult? What would you do differently next time?');
+    html = `<div class="field wide"><label for="field-topicId">Topic</label><select id="field-topicId" name="topicId">${sortedTopics().map(topic => `<option value="${esc(topic.id)}" ${topic.id === ex.topicId ? 'selected' : ''}>${esc(topic.title)}</option>`).join('')}</select></div>` + field('Exercise title', 'title', ex.title, 'text', 'required maxlength="160"', true) + field('Description / instructions', 'description', ex.description, 'textarea', 'maxlength="5000"', true) + field('GitHub link (optional)', 'githubUrl', ex.githubUrl, 'url', 'placeholder="https://github.com/..."', true, 'Use a link to this exercise’s file, folder, commit, or pull request.') + field('Your solution (optional)', 'solution', ex.solution, 'textarea', 'maxlength="15000"', true, 'Text or code. The detail view keeps this collapsed until you open it.') + field('Notes', 'notes', ex.notes, 'textarea', 'maxlength="5000"', true, 'What was difficult? What would you do differently next time?');
   } else {
     const session = state.sessions.find(item => item.id === id) || { topicId: state.selectedTopicId, date: localDate(), minutes: 30, summary: '' };
     heading = id ? 'Edit study session' : 'Log study session'; kicker = 'LEARNING JOURNAL';
@@ -223,7 +234,7 @@ function saveEditor(event) {
   if (editing.type === 'subject') {
     if (!title) { $('#editor-error').textContent = 'Add a subject name.'; return; }
     if (state.subjects.some(subject => subject.id !== editing.id && subject.title.toLowerCase() === title.toLowerCase())) { $('#editor-error').textContent = 'A subject with this name already exists. Open that subject or choose another name.'; return; }
-    const subject = { id: editing.id || uid('subject'), title, description: get('description'), order: Number(get('order')) || state.subjects.length + 1 };
+    const subject = { id: editing.id || uid('subject'), title, description: get('description'), order: subjectById(editing.id)?.order || state.subjects.length + 1 };
     if (editing.id) Object.assign(subjectById(editing.id), subject); else state.subjects.push(subject);
     state.selectedSubjectId = subject.id;
     state.selectedTopicId = sortedTopics(subject.id)[0]?.id || '';
@@ -237,7 +248,9 @@ function saveEditor(event) {
     state.selectedTopicId = topic.id;
   } else if (editing.type === 'exercise') {
     if (!title || !topicById(get('topicId'))) { $('#editor-error').textContent = 'Choose a topic and add an exercise title.'; return; }
-    const ex = { id: editing.id || uid('exercise'), topicId: get('topicId'), title, description: get('description'), status: STATUSES.includes(get('status')) ? get('status') : 'To do', githubUrl: validGitHubUrl(get('githubUrl')), solution: get('solution'), notes: get('notes'), createdAt: state.exercises.find(item => item.id === editing.id)?.createdAt || localDate() };
+    const oldExercise = state.exercises.find(item => item.id === editing.id);
+    const status = oldExercise?.status || 'To do';
+    const ex = { id: editing.id || uid('exercise'), topicId: get('topicId'), title, description: get('description'), status, previousStatus: status === 'Solved' ? (oldExercise?.previousStatus || (oldExercise?.status !== 'Solved' ? oldExercise?.status : 'To do') || 'To do') : (oldExercise?.previousStatus || 'To do'), githubUrl: validGitHubUrl(get('githubUrl')), solution: get('solution'), notes: get('notes'), createdAt: oldExercise?.createdAt || localDate(), submissionUrl: oldExercise?.submissionUrl || '', submittedAt: oldExercise?.submittedAt || '' };
     if (editing.id) Object.assign(state.exercises.find(item => item.id === editing.id), ex); else state.exercises.push(ex);
     state.selectedSubjectId = topicById(ex.topicId).subjectId;
     state.selectedTopicId = ex.topicId;
@@ -254,8 +267,60 @@ function openExercise(id) {
   const ex = state.exercises.find(item => item.id === id);
   if (!ex) return;
   const link = validGitHubUrl(ex.githubUrl);
-  $('#exercise-detail').innerHTML = `<div class="dialog-head"><div><p class="eyebrow">${esc(topicById(ex.topicId)?.title || 'EXERCISE')}</p><h2>${esc(ex.title)}</h2></div><button type="button" class="close-button" data-action="close-dialog" aria-label="Close">×</button></div><div class="detail-meta"><span>${esc(ex.status)}</span><span>Added ${esc(formatDate(ex.createdAt))}</span></div><div class="exercise-desc">${esc(ex.description || 'No instructions added yet.')}</div><div class="detail-section"><h3>GitHub code link</h3>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open exercise on GitHub ↗</a>` : '<p>No GitHub link yet.</p>'}</div><div class="detail-section"><h3>Your notes</h3><p>${esc(ex.notes || 'No notes yet. Add what you learned or what was difficult.')}</p></div><div class="detail-section"><h3>Solution</h3>${ex.solution ? `<details><summary>Show my solution</summary><pre>${esc(ex.solution)}</pre></details>` : '<p>No solution added yet.</p>'}</div><div class="detail-bottom"><select aria-label="Exercise status" data-status="${esc(ex.id)}">${STATUSES.map(status => `<option ${status === ex.status ? 'selected' : ''}>${status}</option>`).join('')}</select><button type="button" class="button secondary" data-action="delete-exercise" data-id="${esc(ex.id)}">Delete</button><button type="button" class="button primary" data-action="edit-exercise" data-id="${esc(ex.id)}">Edit exercise</button></div>`;
+  const submission = validSubmissionUrl(ex.submissionUrl);
+  const submissionBlock = submission ? `<div class="submitted-work"><strong>Your submitted code${ex.submittedAt?` · ${esc(formatDate(ex.submittedAt.slice(0,10)))}`:''}</strong><a href="${esc(submission)}" target="_blank" rel="noopener noreferrer">${esc(submission)} ↗</a></div>` : ex.status === 'Solved' ? '<div class="submitted-work"><strong>Completed before submission links were required</strong>Add your own GitHub link when you next submit this exercise.</div>' : '';
+  $('#exercise-detail').innerHTML = `<div class="dialog-head"><div><p class="eyebrow">${esc(topicById(ex.topicId)?.title || 'EXERCISE')}</p><h2>${esc(ex.title)}</h2></div><button type="button" class="close-button" data-action="close-dialog" aria-label="Close">×</button></div><div class="detail-meta"><span>${esc(ex.status)}</span><span>Added ${esc(formatDate(ex.createdAt))}</span></div><div class="exercise-desc">${esc(ex.description || 'No instructions added yet.')}</div><div class="detail-section"><h3>GitHub code link</h3>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open exercise on GitHub ↗</a>` : '<p>No GitHub link yet.</p>'}</div><div class="detail-section"><h3>Your notes</h3><p>${esc(ex.notes || 'No notes yet. Add what you learned or what was difficult.')}</p></div><div class="detail-section"><h3>Solution</h3>${ex.solution ? `<details><summary>Show my solution</summary><pre>${esc(ex.solution)}</pre></details>` : '<p>No solution added yet.</p>'}</div>${submissionBlock}<div class="detail-bottom">${ex.status === 'To do' ? `<button type="button" class="button secondary" data-action="start-exercise" data-id="${esc(ex.id)}">Start exercise</button>` : ''}<button type="button" class="button ${ex.status === 'Solved' ? 'secondary' : 'primary'}" data-action="toggle-exercise-done" data-id="${esc(ex.id)}">${ex.status === 'Solved' ? 'Undo mark as done' : '✓ Mark as done'}</button><button type="button" class="button secondary" data-action="delete-exercise" data-id="${esc(ex.id)}">Delete</button><button type="button" class="button primary" data-action="edit-exercise" data-id="${esc(ex.id)}">Edit exercise</button></div>`;
   $('#exercise-dialog').showModal();
+}
+function setExerciseStatus(ex, status) {
+  if (status === 'Solved' && ex.status !== 'Solved') ex.previousStatus = ex.status;
+  ex.status = status;
+  save(); render(); openExerciseAfterStatus(ex.id);
+}
+function openSubmission(ex){submittingExerciseId=ex.id;$('#submission-title').textContent=`Submit: ${ex.title}`;$('#submission-form').reset();$('#submission-url').value=ex.submissionUrl||'';$('#submission-error').textContent='';$('#exercise-dialog').close();$('#submission-dialog').showModal();}
+function submitExercise(event){event.preventDefault();const ex=state.exercises.find(item=>item.id===submittingExerciseId);if(!ex)return;const url=validSubmissionUrl($('#submission-url').value);if(!url){$('#submission-error').textContent='Enter a GitHub repository, file, commit, or pull request link.';return;}if(!new FormData(event.currentTarget).has('pushed')){$('#submission-error').textContent='Confirm that you pushed your code first.';return;}ex.submissionUrl=url;ex.submittedAt=new Date().toISOString();ex.previousStatus=ex.status==='Solved'?(ex.previousStatus||'To do'):ex.status;ex.status='Solved';save();render();$('#submission-dialog').close();openExercise(ex.id);}
+function saveSubjectOrder() {
+  document.querySelectorAll('#subject-grid [data-subject-id]').forEach((card, index) => {
+    const subject = subjectById(card.dataset.subjectId);
+    if (subject) subject.order = index + 1;
+  });
+  save(); render();
+}
+function startSubjectDrag(event) {
+  const handle = event.target.closest('[data-drag-subject]');
+  if (!handle || event.button !== 0) return;
+  const card = handle.closest('[data-subject-id]');
+  handle.setPointerCapture(event.pointerId);
+  card.classList.add('dragging');
+  const move = moveEvent => {
+    const target = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest('[data-subject-id]');
+    if (!target || target === card || target.parentElement !== card.parentElement) return;
+    const middle = target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2;
+    target.parentElement.insertBefore(card, moveEvent.clientY < middle ? target : target.nextElementSibling);
+  };
+  const finish = () => {
+    card.classList.remove('dragging');
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', finish);
+    handle.removeEventListener('pointercancel', finish);
+    saveSubjectOrder();
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', finish);
+  handle.addEventListener('pointercancel', finish);
+}
+function moveSubjectByKey(event) {
+  const handle = event.target.closest('[data-drag-subject]');
+  if (!handle || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  const card = handle.closest('[data-subject-id]');
+  const cards = [...card.parentElement.children];
+  const index = cards.indexOf(card);
+  const next = index + (['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 1);
+  if (next < 0 || next >= cards.length) return;
+  card.parentElement.insertBefore(card, next < index ? cards[next] : cards[next].nextElementSibling);
+  saveSubjectOrder();
+  [...document.querySelectorAll('[data-drag-subject]')].find(item=>item.dataset.dragSubject===card.dataset.subjectId)?.focus();
 }
 
 function parseCsv(text) {
@@ -286,7 +351,7 @@ function rowsToData(rows) {
     const subjectTitle = row.subject_title || state?.subjects?.find(subject => subject.id === subjectId)?.title || inferred || (subjectId === 'javascript' ? 'JavaScript' : subjectId);
     if ((row.subject_id || row.subject_title || title) && !subjects.has(subjectId)) subjects.set(subjectId, { id: subjectId, title: subjectTitle, description: row.subject_description || '', order: row.subject_order || '' });
     if (topicId && title && !topics.has(topicId)) topics.set(topicId, { id: topicId, subjectId, title, description: row.topic_description || '', order: row.topic_order || '', resourceUrl: row.topic_resource_url || '' });
-    if (row.exercise_title) exercises.push({ id: row.exercise_id || uid('exercise'), topicId, title: row.exercise_title, description: row.exercise_description || '', solution: row.exercise_solution || '', githubUrl: row.exercise_github_url || '', notes: row.exercise_notes || '', status: row.exercise_status || 'To do' });
+    if (row.exercise_title) exercises.push({ id: row.exercise_id || uid('exercise'), topicId, title: row.exercise_title, description: row.exercise_description || '', solution: row.exercise_solution || '', githubUrl: row.exercise_github_url || '', notes: row.exercise_notes || '', status: row.exercise_status || 'To do', submissionUrl: row.exercise_submission_url || '' });
   }
   return { subjects: [...subjects.values()], topics: [...topics.values()], exercises };
 }
@@ -304,7 +369,7 @@ function parseXml(text) {
     topics.push({ id: topicId, subjectId, title: attr('title'), description: attr('description'), order: attr('order'), resourceUrl: attr('resource-url') });
     for (const child of node.querySelectorAll(':scope > exercise')) {
       const exAttr = (name, fallback = '') => child.getAttribute(name) || child.querySelector(`:scope > ${name}`)?.textContent?.trim() || fallback;
-      exercises.push({ id: exAttr('id') || uid('exercise'), topicId, title: exAttr('title'), description: exAttr('description'), solution: exAttr('solution'), githubUrl: exAttr('github-url'), notes: exAttr('notes'), status: exAttr('status', 'To do') });
+      exercises.push({ id: exAttr('id') || uid('exercise'), topicId, title: exAttr('title'), description: exAttr('description'), solution: exAttr('solution'), githubUrl: exAttr('github-url'), notes: exAttr('notes'), status: exAttr('status', 'To do'), submissionUrl: exAttr('submission-url') });
     }
   }
   return { subjects, topics, exercises };
@@ -319,7 +384,7 @@ function parseWorkbook(buffer) {
   if (!topicSheet || !exerciseSheet) throw new Error('Excel workbook needs sheets named Topics and Exercises.');
   const subjects = subjectSheet ? normalizedRows(XLSX.utils.sheet_to_json(workbook.Sheets[subjectSheet], { defval: '' })).map(row => ({ id: row.subject_id || row.id, title: row.title, description: row.description || '', order: row.order || '' })) : [];
   const topics = normalizedRows(XLSX.utils.sheet_to_json(workbook.Sheets[topicSheet], { defval: '' })).map(row => ({ id: row.topic_id || row.id, subjectId: row.subject_id || '', title: row.title, description: row.description || '', order: row.order || '', resourceUrl: row.resource_url || '' }));
-  const exercises = normalizedRows(XLSX.utils.sheet_to_json(workbook.Sheets[exerciseSheet], { defval: '' })).map(row => ({ id: row.exercise_id || row.id || uid('exercise'), topicId: row.topic_id, title: row.title, description: row.description || '', solution: row.solution || '', githubUrl: row.github_url || '', notes: row.notes || '', status: row.status || 'To do' }));
+  const exercises = normalizedRows(XLSX.utils.sheet_to_json(workbook.Sheets[exerciseSheet], { defval: '' })).map(row => ({ id: row.exercise_id || row.id || uid('exercise'), topicId: row.topic_id, title: row.title, description: row.description || '', solution: row.solution || '', githubUrl: row.github_url || '', notes: row.notes || '', status: row.status || 'To do', submissionUrl: row.submission_url || '' }));
   return { subjects, topics, exercises };
 }
 function validateImport(data) {
@@ -332,8 +397,8 @@ function validateImport(data) {
     if (!explicitSubjectId && !subjects.some(subject => subject.id === subjectId) && !(state?.subjects || []).some(subject => subject.id === subjectId)) subjects.push({ id: subjectId, title: inferred || 'JavaScript', description: '', order: 0 });
     return { id: String(topic.id || '').trim(), subjectId, title: String(topic.title || '').trim(), description: String(topic.description || '').trim(), order: Number(topic.order) || 0, resourceUrl: String(topic.resourceUrl || '').trim(), reviewedAt: String(topic.reviewedAt || '').trim() };
   });
-  const exercises = data.exercises.map(ex => ({ id: String(ex.id || '').trim(), topicId: String(ex.topicId || '').trim(), title: String(ex.title || '').trim(), description: String(ex.description || '').trim(), solution: String(ex.solution || '').trim(), githubUrl: String(ex.githubUrl || '').trim(), notes: String(ex.notes || '').trim(), status: STATUSES.includes(ex.status) ? ex.status : 'To do', createdAt: String(ex.createdAt || '').trim() || localDate() }));
-  const sessions = (Array.isArray(data.sessions) ? data.sessions : []).map(session => ({ id: String(session.id || '').trim(), topicId: String(session.topicId || '').trim(), date: String(session.date || '').trim(), minutes: Number(session.minutes) || 0, summary: String(session.summary || '').trim() }));
+  const exercises = data.exercises.map(ex => ({ id: String(ex.id || '').trim(), topicId: String(ex.topicId || '').trim(), title: String(ex.title || '').trim(), description: String(ex.description || '').trim(), solution: String(ex.solution || '').trim(), githubUrl: String(ex.githubUrl || '').trim(), notes: String(ex.notes || '').trim(), status: STATUSES.includes(ex.status) ? ex.status : 'To do', previousStatus: STATUSES.includes(ex.previousStatus) ? ex.previousStatus : 'To do', submissionUrl: String(ex.submissionUrl || '').trim(), submittedAt: String(ex.submittedAt || '').trim(), createdAt: String(ex.createdAt || '').trim() || localDate() }));
+  const sessions = (Array.isArray(data.sessions) ? data.sessions : []).map(session => ({ id: String(session.id || '').trim(), topicId: String(session.topicId || '').trim(), subjectId: String(session.subjectId || '').trim(), sourceTaskId: String(session.sourceTaskId || '').trim(), date: String(session.date || '').trim(), minutes: Number(session.minutes) || 0, summary: String(session.summary || '').trim(), updatedAt: String(session.updatedAt || '').trim() }));
   const errors = [], subjectIds = new Set(), ids = new Set(), exIds = new Set(), sessionIds = new Set();
   for (const subject of subjects) {
     if (!subject.id || !subject.title) errors.push('Every subject needs an ID and title.');
@@ -353,12 +418,14 @@ function validateImport(data) {
     exIds.add(ex.id);
     if (!ids.has(ex.topicId) && !(state?.topics || []).some(topic => topic.id === ex.topicId)) errors.push(`Unknown topic ID for ${ex.title}: ${ex.topicId}`);
     if (ex.githubUrl && !validGitHubUrl(ex.githubUrl)) errors.push(`Invalid GitHub URL for ${ex.title}.`);
+    if (ex.submissionUrl && !validSubmissionUrl(ex.submissionUrl)) errors.push(`Invalid submission URL for ${ex.title}.`);
+    if (ex.status === 'Solved' && !ex.submissionUrl) errors.push(`Solved exercise ${ex.title} needs the student's GitHub submission URL.`);
   }
   for (const session of sessions) {
-    if (!session.id || !session.date || !session.topicId || session.minutes < 1) errors.push('Every study session needs an ID, date, topic ID, and positive minutes.');
+    if (!session.id || !session.date || (!session.topicId && !session.sourceTaskId) || session.minutes < 1) errors.push('Every study session needs an ID, date, linked topic or task, and positive minutes.');
     if (sessionIds.has(session.id)) errors.push(`Duplicate session ID: ${session.id}`);
     sessionIds.add(session.id);
-    if (!ids.has(session.topicId) && !(state?.topics || []).some(topic => topic.id === session.topicId)) errors.push(`Unknown topic ID for session ${session.id}: ${session.topicId}`);
+    if (session.topicId && !ids.has(session.topicId) && !(state?.topics || []).some(topic => topic.id === session.topicId)) errors.push(`Unknown topic ID for session ${session.id}: ${session.topicId}`);
   }
   if (!subjects.length && !topics.length && !exercises.length && !sessions.length) errors.push('The file has no subjects, topics, exercises, or sessions.');
   return { subjects, topics, exercises, sessions, errors: [...new Set(errors)] };
@@ -426,20 +493,22 @@ function action(event) {
   const button = event.target.closest('[data-action]'); if (!button) return;
   const type = button.dataset.action, id = button.dataset.id;
   if (type === 'show-home' || type === 'show-subjects') { view = 'home'; render(); if (type === 'show-subjects') $('#subjects-section').scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); }
-  else if (type === 'open-subject') { state.selectedSubjectId = id; state.selectedTopicId = sortedTopics(id)[0]?.id || ''; view = 'subject'; save(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else if (type === 'open-subject') { state.selectedSubjectId = id; state.selectedTopicId = sortedTopics(id)[0]?.id || ''; view = 'subject'; save(false); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   else if (type === 'new-subject') openEditor('subject');
   else if (type === 'edit-subject') openEditor('subject', id);
   else if (type === 'delete-subject' && confirm('Delete this subject, all its topics, exercises, and study sessions?')) { const ids = new Set(subjectTopics(id).map(topic => topic.id)); state.subjects = state.subjects.filter(subject => subject.id !== id); state.topics = state.topics.filter(topic => !ids.has(topic.id)); state.exercises = state.exercises.filter(ex => !ids.has(ex.topicId)); state.sessions = state.sessions.filter(session => !ids.has(session.topicId)); view = 'home'; save(); render(); }
-  else if (type === 'select-topic') { state.selectedTopicId = id; save(); render(); if (typeof window !== 'undefined' && window.innerWidth <= 1100) $('#topic-detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else if (type === 'select-topic') { state.selectedTopicId = id; save(false); render(); if (typeof window !== 'undefined' && window.innerWidth <= 1100) $('#topic-detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   else if (type === 'new-topic') openEditor('topic');
   else if (type === 'edit-topic') openEditor('topic', id);
   else if (type === 'new-exercise') { state.selectedTopicId = id || state.selectedTopicId; openEditor('exercise'); }
   else if (type === 'edit-exercise') { $('#exercise-dialog').close(); openEditor('exercise', id); }
   else if (type === 'view-exercise') openExercise(id);
-  else if (type === 'new-session') { if (!sortedTopics().length) { alert('Add a topic in this subject first.'); return; } openEditor('session'); }
+  else if (type === 'new-session') { if (!sortedTopics().length) { alert('Add a topic in this subject first.'); return; } if (id) state.selectedTopicId = id; openEditor('session'); }
   else if (type === 'edit-session') openEditor('session', id);
   else if (type === 'delete-session' && confirm('Delete this study session?')) { state.sessions = state.sessions.filter(session => session.id !== id); save(); render(); }
   else if (type === 'mark-reviewed') { const topic = topicById(id); if (topic) { topic.reviewedAt = localDate(); save(); render(); } }
+  else if (type === 'toggle-exercise-done') { const ex = state.exercises.find(item => item.id === id); if (ex) ex.status === 'Solved' ? setExerciseStatus(ex, ex.previousStatus || 'To do') : openSubmission(ex); }
+  else if (type === 'start-exercise') { const ex = state.exercises.find(item => item.id === id); if (ex && ex.status === 'To do') setExerciseStatus(ex, 'In progress'); }
   else if (type === 'delete-exercise' && confirm('Delete this exercise?')) { state.exercises = state.exercises.filter(ex => ex.id !== id); $('#exercise-dialog').close(); save(); render(); }
   else if (type === 'delete-topic' && confirm('Delete this topic and all its exercises?')) { state.topics = state.topics.filter(topic => topic.id !== id); state.exercises = state.exercises.filter(ex => ex.topicId !== id); state.sessions = state.sessions.filter(session => session.topicId !== id); save(); render(); }
   else if (type === 'github-import') openGitHubDialog();
@@ -450,13 +519,22 @@ function action(event) {
   else if (type === 'close-dialog') button.closest('dialog').close();
 }
 function start() {
-  state = load(); render();
+  state = load();
+  if(typeof location!=='undefined'){const subjectId=new URLSearchParams(location.search).get('subject');if(subjectId&&subjectById(subjectId)){state.selectedSubjectId=subjectId;state.selectedTopicId=sortedTopics(subjectId)[0]?.id||'';view='subject';}}
+  render();
   document.addEventListener('click', action);
+  document.addEventListener('pointerdown', startSubjectDrag);
+  document.addEventListener('keydown', moveSubjectByKey);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', event => { if (event.key === STORAGE_KEY && event.newValue) { state = load(); render(); } });
+    window.addEventListener('message', event => {if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='daymark-study-navigate')return;const subjectId=event.data.subjectId||'';if(subjectId&&subjectById(subjectId)){state.selectedSubjectId=subjectId;state.selectedTopicId=sortedTopics(subjectId)[0]?.id||'';view='subject';}else view='home';render();});
+  }
   document.addEventListener('change', event => {
     if (event.target.id === 'import-file') handleImportFile(event.target.files[0]);
-    else if (event.target.dataset.status) { const ex = state.exercises.find(item => item.id === event.target.dataset.status); if (ex && STATUSES.includes(event.target.value)) { ex.status = event.target.value; save(); render(); openExerciseAfterStatus(ex.id); } }
+    else if (event.target.dataset.status) { const ex = state.exercises.find(item => item.id === event.target.dataset.status); if (ex && STATUSES.includes(event.target.value)) setExerciseStatus(ex, event.target.value); }
   });
   $('#editor-form').addEventListener('submit', saveEditor);
+  $('#submission-form').addEventListener('submit', submitExercise);
   $('#apply-import').addEventListener('click', () => {
     if (!pendingImport) return;
     if (pendingImport.replace) {
