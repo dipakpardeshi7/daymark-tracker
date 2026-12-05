@@ -1,6 +1,8 @@
 /* Daymark stores one plain JSON document locally. Optional cloud sync uses Supabase Auth and RLS. */
 const STORAGE_KEY = 'daymark-v1';
-const ACCESS_CODE = '1995'; // A convenience screen only; a static site cannot securely hide its own code.
+const ACCESS_KEY = 'daymark-access-code';
+if(!localStorage.getItem(ACCESS_KEY)) localStorage.setItem(ACCESS_KEY,'1995');
+const ACCESS_CODE = localStorage.getItem(ACCESS_KEY); // A local convenience lock, not secure authentication.
 const CLOUD = { url: '', anonKey: '' }; // Fill in after creating the private Supabase project.
 const $ = (selector) => document.querySelector(selector);
 const today = () => dateKey(new Date());
