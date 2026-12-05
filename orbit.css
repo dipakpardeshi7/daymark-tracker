@@ -148,6 +148,8 @@ option{background:#171e35;color:#f6f7ff}
 .study-reminder{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:22px;padding:20px 22px}
 .study-reminder h2{margin:6px 0;color:#f7f7ff;font:700 1.1rem 'Space Grotesk',sans-serif}
 .study-reminder p{margin:0;color:#a6b4d3;font-size:.8rem}
+.study-reminder p+p{margin-top:6px}
+.github-activity{margin-bottom:24px}.github-activity .section-heading{margin-top:0}.github-activity .list{margin-top:14px}
 .study-report-fields{border-top:1px solid #ffffff24;padding-top:17px}.study-report-fields .help{margin:7px 0 12px}
 .month-calendar{padding:20px;margin-bottom:19px}
 .month-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px}
