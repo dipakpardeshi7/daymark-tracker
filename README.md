@@ -1,27 +1,25 @@
 # Daymark
 
-A daily goal, task, and learning tracker made with HTML, CSS, and vanilla JavaScript. Open `index.html` directly for local use. Your data is saved in the current browser's LocalStorage.
+Daymark is a daily goal, task, and Study tracker in HTML, CSS, and vanilla JavaScript. The public site is [Daymark on GitHub Pages](https://dipakpardeshi7.github.io/daymark-tracker/). Data stays in the browser's LocalStorage unless a sync account is configured. The public GitHub repository does not contain personal tracker data.
 
-The live tracker uses the Orbit design. Design concepts remain available in `design-previews/`.
+## Current features
 
-In the task form, choose **Add new category** to name a category. It stays available for later tasks. Choosing **Learning** still requires a report when you complete the task.
+- Goals have priorities, manual **Mark as done** and **Undo**, and a completed list showing dates and linked task progress. Goals created before date tracking show that their creation date is unknown.
+- Tasks have categories, estimated hours and minutes, priorities, recurring schedules, and optional **Must do** tracking. A recurring task can be skipped or unskipped for one date. The month calendar shows completed, pending, upcoming, and skipped days.
+- Pending Tasks has date arrows, a date picker, and filters. Daily Notes supports multiple dated entries linked to a goal or task. Page URLs include the menu and selected date.
+- Study has separate subjects, topics, exercises, revision, and logged study sessions. Subjects can be reordered with the handle or keyboard arrow keys. Learning task reports can add study time without double counting.
+- An exercise can be marked solved only after the student provides a GitHub work URL and confirms that the code was pushed. Imported exercise source URLs are separate from student submissions. The app records the link and confirmation; it does not verify the push or code automatically. Older solved records remain visible without a submission link until resubmitted.
+- Study lists can be imported from a public GitHub repository or CSV, XML, JSON, and Excel. **Backup data** exports tracker and Study data together; **Restore backup** makes a copy of the current data before replacing it.
 
-## Access and privacy
+## Data and accounts
 
-The tracker has no site password. The repository and GitHub Pages site are public. Goals, tasks, and reports are kept in each browser's LocalStorage and are not uploaded to GitHub. Someone with access to that browser can read its LocalStorage data.
+LocalStorage is separate on each device. Sign in, registration, Google sign in, and cross-device sync are coded as an optional Supabase-backed path, but are **not active on the published site** because no authentication project URL and publishable key have been configured. Until that happens, the Sync dialog explains that data remains local.
 
-## Syncing laptop and phone
+To enable accounts, create a Supabase project, run [`supabase-setup.sql`](supabase-setup.sql), configure email and Google providers in Supabase Auth, set allowed redirect URLs for the deployment, and provide the project URL and **publishable/anon key** in `window.DAYMARK_CLOUD` before `script.js` runs. Never place a service-role key in browser code. The project uses row-level security so each account can access only its own `tracker_data` row. The same account must be used on laptop and phone. Keep regular JSON backups, especially before switching devices.
 
-LocalStorage does not sync between devices. To enable the included optional sync path:
+Cloudflare is the planned hosting platform for the later student-account version and custom domain. The 10 PM GitHub activity check needs a scheduled backend and a connected account; it is not running on GitHub Pages. Repository activity alone cannot prove which student wrote the code. The current exercise submission asks for a work link and a push confirmation.
 
-1. Create a private Supabase project and run `supabase-setup.sql` in its SQL Editor.
-2. In Supabase Authentication, create an email/password user for yourself. Use a strong password.
-3. Put the project's URL and **publishable/anon** key into the `CLOUD` object at the top of `script.js`. Never use a secret or service-role key in browser code.
-4. Open the tracker on each device, select **Sync devices**, and sign in with the same email/password.
+## Development
 
-Each device keeps a local copy. The app syncs after edits, when it regains focus, and every 30 seconds while open. Goals, tasks, categories, schedules, and deletions are merged. Edits made at the same instant on separate devices can still conflict; the latest edit to an item wins. The app needs internet access to exchange changes, then keeps a local copy for offline use.
-
-## Publishing
-
-GitHub Pages requires this repository to be public on the current GitHub account. The Pages site and its source files are publicly accessible. Personal goals, tasks, and reports remain in each browser's LocalStorage unless a sync service is connected. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
+Open `index.html` or serve the directory with a local static server. Run `node --check script.js`, `node --check study/app.js`, and `node study/checks.js` for the available code checks. The Orbit theme is in `orbit.css`.
 
