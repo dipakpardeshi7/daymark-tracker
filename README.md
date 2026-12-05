@@ -15,9 +15,9 @@ LocalStorage does not sync between devices. To enable the included optional sync
 3. Put the project's URL and **publishable/anon** key into the `CLOUD` object at the top of `script.js`. Never use a secret or service-role key in browser code.
 4. Open the tracker on each device, select **Sync devices**, and sign in with the same email/password.
 
-The first device to sign in uploads its local data if the cloud account is empty. Later devices download it. This simple single-document sync works best when you finish editing on one device before using the other; simultaneous edits can overwrite each other.
+Each device keeps a local copy. The app syncs after edits, when it regains focus, and every 30 seconds while open. Goals, tasks, schedules, and deletions are merged by their latest change time. Edits made at the same instant on separate devices can still conflict; the latest edit to that item wins. The app needs internet access to exchange changes, then keeps a local copy for offline use.
 
 ## Publishing
 
-The repository should be private. GitHub Pages publishing from private repositories requires a supported GitHub plan, and ordinary GitHub Pages sites are publicly accessible. The `1995` screen does not change that. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
+The repository should be private. On the current GitHub account, Pages is disabled for private repositories and asks for an upgrade or public visibility. Ordinary GitHub Pages sites are publicly accessible; the `1995` screen does not change that. If secure access is required, deploy the same static files behind a server-side access gate on a suitable host.
 
