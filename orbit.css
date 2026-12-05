@@ -138,3 +138,34 @@ option{background:#171e35;color:#f6f7ff}
 }
 @media(max-width:390px){.orbit-hero{padding:19px}.orbit-ring{width:86px;height:86px}.orbit-ring>div{width:66px;height:66px}.orbit-ring strong{font-size:1.2rem}.orbit-kicker{font-size:.57rem}.orbit-dashboard-stats .stat-value{font-size:1.1rem}}
 
+/* Daily planning and study improvements */
+.goal-details{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 17px}
+.goal-details span{padding:6px 9px;border-radius:8px;background:#252d48;color:#b8c4e0;font-size:.72rem}
+.goal-card footer{gap:10px}.goal-card footer>.button{flex:none}
+.task-skipped{opacity:.66}.badge.must-do{background:#5a3140;color:#ffb7c0}
+.must-do-field{display:flex;align-items:center;gap:10px;color:#d4dcf2}
+.must-do-field input{width:18px;height:18px;margin:0;accent-color:#a991ff}
+.study-reminder{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:22px;padding:20px 22px}
+.study-reminder h2{margin:6px 0;color:#f7f7ff;font:700 1.1rem 'Space Grotesk',sans-serif}
+.study-reminder p{margin:0;color:#a6b4d3;font-size:.8rem}
+.study-report-fields{border-top:1px solid #ffffff24;padding-top:17px}.study-report-fields .help{margin:7px 0 12px}
+.month-calendar{padding:20px;margin-bottom:19px}
+.month-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px}
+.month-calendar-head h2{margin:0;font:700 1.18rem 'Space Grotesk',sans-serif;color:#f7f7ff}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.calendar-weekday{text-align:center;color:#9daacc;font-size:.7rem;font-weight:700;padding:4px}.calendar-spacer{min-height:50px}
+.calendar-day{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:62px;padding:8px 10px;border:1px solid #ffffff1c;border-radius:10px;background:#171e36;color:#eff1ff;text-align:left}
+.calendar-day strong{font-size:.82rem}.calendar-day small{font-size:.63rem;color:#9daacc}
+.calendar-day.done{background:#1b3d38;border-color:#54c8a966}.calendar-day.done small{color:#9ae2cd}
+.calendar-day.missed{background:#472832;border-color:#d7768266}.calendar-day.missed small{color:#ffb5bc}
+.calendar-day.must-missed{border-width:2px;border-color:#fb8e9a}
+.calendar-day.upcoming{background:#3b3429;border-color:#d8b47266}.calendar-day.upcoming small{color:#e4cb95}
+.calendar-day.rest{background:#242b42;color:#aab6d4}.calendar-day.selected{outline:2px solid #bba5ff;outline-offset:1px}
+.calendar-legend{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:15px 0 0;color:#aebbd8;font-size:.68rem}
+.legend-dot{width:10px;height:10px;border-radius:3px;margin-left:8px}.legend-dot.done{background:#54c8a9}.legend-dot.missed{background:#d77682}.legend-dot.upcoming{background:#d8b472}.legend-dot.rest{background:#65718f}
+.notes-list{display:grid;gap:13px}.note-card{padding:20px}.note-card p{margin:0;white-space:pre-wrap;color:#eef0ff;line-height:1.55;font-size:.84rem}
+.note-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}.note-meta span{padding:5px 8px;border-radius:7px;background:#252d48;color:#aebbd8;font-size:.68rem}.note-actions{display:flex;gap:14px;margin-top:12px}
+.auth-grid{display:grid;grid-template-columns:1fr 1fr;gap:17px}.auth-grid .sync-form{padding:15px;border:1px solid #ffffff20;border-radius:12px;background:#151b31}.auth-grid h3{margin:0;color:#f7f7ff;font-size:.93rem}.auth-google{margin-top:16px}.auth-google .button{width:100%}
+@media(max-width:650px){.sidebar-bottom{display:flex;overflow-x:auto;gap:5px;padding:5px 0 0;border:0}.sidebar-bottom .nav-item{font-size:.7rem;padding:7px 9px}.study-reminder{align-items:flex-start;flex-direction:column}.month-calendar{padding:13px}.calendar-grid{gap:3px}.calendar-day{min-height:48px;padding:5px}.calendar-day small{font-size:.53rem}.calendar-spacer{min-height:38px}.goal-card footer{flex-wrap:wrap}}
+@media(max-width:650px){.auth-grid{grid-template-columns:1fr}}
+
