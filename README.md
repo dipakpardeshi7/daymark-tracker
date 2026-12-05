@@ -2,6 +2,8 @@
 
 A daily goal, task, and learning tracker made with HTML, CSS, and vanilla JavaScript. Open `index.html` directly for local use. Your data is saved in the current browser's LocalStorage.
 
+The live tracker uses the Orbit design. Design concepts remain available in `design-previews/`.
+
 In the task form, choose **Add new category** to name a category. It stays available for later tasks. Choosing **Learning** still requires a report when you complete the task.
 
 ## Access and privacy
