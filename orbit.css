@@ -40,7 +40,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .row-main h3,.row-main h4{color:#f4f5ff;font-size:.9rem}
 .row-main p{color:#99a6c5;font-size:.76rem;line-height:1.5}
 .row-actions{gap:6px}
-.check{accent-color:#a991ff;margin:0;flex:none}
+.check{appearance:none;-webkit-appearance:none;display:grid;place-content:center;width:23px;height:23px;min-width:23px;padding:0;margin:0;flex:none;border:2px solid #7883a6;border-radius:8px;background:#151b31;cursor:pointer}
+.check:hover{border-color:#74d8c1}
+.check:checked{background:#74d8c1;border-color:#74d8c1}
+.check:checked::after{content:'✓';color:#153b38;font-size:15px;font-weight:800;line-height:1}
 .badge{background:#29324e;color:#c6d0ec;border-radius:7px;padding:5px 8px;font-size:.7rem}
 .badge.high{background:#50303c;color:#ffaaa9}
 .badge.medium{background:#4b422d;color:#f1d185}
