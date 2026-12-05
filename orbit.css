@@ -9,7 +9,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .brand{color:#f7f7ff;font-family:'Space Grotesk',sans-serif;font-size:1.35rem;letter-spacing:-.06em;padding:0 12px}
 .brand-mark{background:#a484ff;color:#18152c;width:32px;height:32px;box-shadow:0 7px 22px #a484ff33}
 .nav-caption{color:#8b97bd;margin:47px 12px 15px;font-size:.68rem}
-.nav-item{color:#abb6d5;font-size:.9rem;font-weight:650;padding:13px 14px;border-radius:11px}
+.nav-item{color:#abb6d5;font-size:.9rem;font-weight:650;padding:13px 14px;border-radius:11px;text-decoration:none}
 .nav-item:hover,.nav-item.active{background:#a484ff1f;color:#dbcfff}
 .sidebar-bottom{border-top:1px solid #ffffff16}
 .main-content{max-width:1550px;padding:35px clamp(22px,4vw,60px) 75px}
