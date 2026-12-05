@@ -1,8 +1,5 @@
 /* Daymark stores one plain JSON document locally. Optional cloud sync uses Supabase Auth and RLS. */
 const STORAGE_KEY = 'daymark-v1';
-const ACCESS_KEY = 'daymark-access-code';
-if(!localStorage.getItem(ACCESS_KEY)) localStorage.setItem(ACCESS_KEY,'1995');
-const ACCESS_CODE = localStorage.getItem(ACCESS_KEY); // A local convenience lock, not secure authentication.
 const CLOUD = { url: '', anonKey: '' }; // Fill in after creating the private Supabase project.
 const $ = (selector) => document.querySelector(selector);
 const today = () => dateKey(new Date());
@@ -204,7 +201,6 @@ $('#sync-content').addEventListener('click',e=>{if(e.target.id==='sign-out'){aut
 window.addEventListener('focus',()=>{if(auth)syncCloud();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth)syncCloud();});
 setInterval(()=>{if(auth&&!document.hidden)syncCloud();},30000);
-$('#lock-button').addEventListener('click',()=>{sessionStorage.removeItem('daymark-unlocked');$('#app').hidden=true;$('#lock').hidden=false;$('#access-code').value='';});
-$('#lock-form').addEventListener('submit',e=>{e.preventDefault();if($('#access-code').value!==ACCESS_CODE){$('#lock-error').textContent='Incorrect access code.';return;}sessionStorage.setItem('daymark-unlocked','1');$('#lock').hidden=true;$('#app').hidden=false;$('#lock-error').textContent='';setPage('dashboard');restoreAuth();});
-if(sessionStorage.getItem('daymark-unlocked')==='1'){$('#lock').hidden=true;$('#app').hidden=false;setPage('dashboard');restoreAuth();}
+setPage('dashboard');
+restoreAuth();
 
