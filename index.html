@@ -11,7 +11,7 @@
 <body>
   <div id="app" class="app-shell">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-mark">✦</span><span>Daymark</span></div>
+      <div class="brand"><span class="brand-mark">✦</span><span>Daymark</span></div><button id="mobile-settings" class="mobile-shortcut mobile-settings" type="button" aria-label="Settings">⚙</button><button id="mobile-profile" class="mobile-shortcut mobile-profile" type="button" aria-label="Profile">◉</button><button id="mobile-logout" class="mobile-logout" type="button" hidden>Log out</button>
       <div class="nav-caption">WORKSPACE</div>
       <nav aria-label="Main navigation" id="navigation">
         <button data-page="dashboard" class="nav-item active">◫ <span>Dashboard</span></button>
@@ -22,11 +22,16 @@
         <button data-page="notes" class="nav-item">▤ <span>Daily Notes</span></button>
         <button data-page="progress" class="nav-item">◴ <span>My Progress</span></button>
         <button data-page="study" class="nav-item">✦ <span>Study</span></button>
+        <button data-page="learn" class="nav-item">▦ <span>Learning Path</span></button>
+        <button data-page="challenges" class="nav-item">✧ <span>Challenges</span></button>
+        <button data-page="admin" id="admin-nav" class="nav-item" hidden>▦ <span>Admin</span></button>
+        <button data-page="profile" class="nav-item">◉ <span>Profile</span></button>
+        <button data-page="settings" class="nav-item">⚙ <span>Settings</span></button>
       </nav>
-      <div class="sidebar-bottom"><button id="backup-button" class="nav-item">↓ <span>Backup data</span></button><button id="restore-button" class="nav-item">↑ <span>Restore backup</span></button><input id="restore-file" type="file" accept=".json,application/json" hidden><button id="sync-button" class="nav-item">↗ <span>Sync devices</span></button></div>
+      <div class="sidebar-bottom"><input id="restore-file" type="file" accept=".json,application/json" hidden><p id="account-email" class="account-email" hidden></p><button id="logout-button" class="nav-item logout-nav" type="button" hidden>↪ <span>Log out</span></button></div>
     </aside>
     <main class="main-content">
-      <header class="topbar"><div><p class="eyebrow">YOUR DAILY WORKSPACE</p><h1 id="page-title">Dashboard</h1><p id="page-subtitle" class="muted"></p></div><div class="header-actions"><span id="sync-status" class="sync-status">Saved on this device</span><button id="header-sync" class="button secondary">↗ Sync</button><button id="header-add" class="button primary">+ New task</button></div></header>
+      <header class="topbar"><div><p class="eyebrow">YOUR DAILY WORKSPACE</p><h1 id="page-title">Dashboard</h1><p id="page-subtitle" class="muted"></p></div><div class="header-actions"><span id="sync-status" class="sync-status">Saved on this device</span><button id="header-add" class="button primary">+ New task</button></div></header>
       <div id="content"></div>
     </main>
   </div>
@@ -38,4 +43,3 @@
   <script src="script.js?v=20261205-8"></script>
 </body>
 </html>
-

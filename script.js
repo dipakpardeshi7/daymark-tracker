@@ -1,6 +1,8 @@
-/* Daymark stores one plain JSON document locally. Optional cloud sync uses Supabase Auth and RLS. */
+/* Daymark keeps a local backup. On the Cloudflare platform, accounts sync through a same-origin API. */
 const STORAGE_KEY = 'daymark-v1';
 const CLOUD = window.DAYMARK_CLOUD || { url: '', anonKey: '' }; // Public project settings only; never put a service-role key here.
+const PLATFORM = Boolean(window.DAYMARK_PLATFORM);
+if(PLATFORM)document.documentElement.classList.add('platform-loading');
 const $ = (selector) => document.querySelector(selector);
 const today = () => dateKey(new Date());
 const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
@@ -13,7 +15,7 @@ const blank = () => ({goals:[],tasks:[],templates:[],notes:[],categories:[],dele
 let data;
 try { data = {...blank(),...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')}; } catch { data=blank(); }
 if(!Array.isArray(data.notes))data.notes=[];
-let page='dashboard', selectedDate=today(), pendingRange='all', pendingGoal='', pendingPriority='', auth=null, editing=null, reporting=null, syncTimer, syncInFlight, studySubjectId='', githubActivity=null;
+let page='dashboard', selectedDate=today(), pendingRange='all', pendingGoal='', pendingPriority='', auth=null, editing=null, reporting=null, syncTimer, syncInFlight, studySubjectId='', githubActivity=null, platformRevision=0, platformGoogle=false, needsPlatformPass=false, adminStudents=null, adminSelected=null, adminError='';
 const touch = (item) => { item.updatedAt=new Date().toISOString(); return item; };
 const goalById = (goalId) => data.goals.find(g=>g.id===goalId);
 const goalName = (goalId) => goalById(goalId)?.title || 'No goal';
@@ -36,7 +38,7 @@ const taskCategoryOptions = (current) => taskCategories().map(category=>option(c
 function save() {
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));}catch{alert('Daymark could not save changes. Export a backup before closing this page.');return;}
   $('#sync-status').textContent = auth ? 'Syncing…' : 'Saved on this device';
-  if(auth && CLOUD.url) { clearTimeout(syncTimer); syncTimer=setTimeout(syncCloud,600); }
+  if(auth && (PLATFORM || CLOUD.url)) { clearTimeout(syncTimer); syncTimer=setTimeout(syncCloud,900); }
 }
 function recurrenceApplies(template,key) {
   if(key<template.start || (template.end && key>template.end)) return false;
@@ -62,17 +64,20 @@ function materialize(until=today()) {
 }
 function routePath(){return `#/${page}${page==='study'&&studySubjectId?`/${encodeURIComponent(studySubjectId)}`:['tasks','pending','calendar','notes'].includes(page)?`/${selectedDate}`:''}`;}
 function writeRoute(replace=false){const path=routePath();if(location.hash===path)return;try{history[replace?'replaceState':'pushState'](null,'',path);}catch{location.hash=path;}}
-function readRoute(){const parts=location.hash.replace(/^#\//,'').split('/');const allowed=['dashboard','goals','tasks','pending','calendar','notes','progress','study'];const next=allowed.includes(parts[0])?parts[0]:'dashboard';if(['tasks','pending','calendar','notes'].includes(next)&&/^\d{4}-\d{2}-\d{2}$/.test(parts[1]||'')&&dateKey(parseDate(parts[1]))===parts[1])selectedDate=parts[1];try{studySubjectId=next==='study'?decodeURIComponent(parts[1]||''):'';}catch{studySubjectId='';}return next;}
+function readRoute(){const parts=location.hash.replace(/^#\//,'').split('/');const allowed=['dashboard','goals','tasks','pending','calendar','notes','progress','study','learn','challenges','profile','settings','admin'];const next=allowed.includes(parts[0])?parts[0]:'dashboard';if(['tasks','pending','calendar','notes'].includes(next)&&/^\d{4}-\d{2}-\d{2}$/.test(parts[1]||'')&&dateKey(parseDate(parts[1]))===parts[1])selectedDate=parts[1];try{studySubjectId=next==='study'?decodeURIComponent(parts[1]||''):'';}catch{studySubjectId='';}return next;}
 function setPage(next,fromRoute=false) {
+  if(next==='admin'&&auth&&!auth.isAdmin)next='dashboard';
   page=next;
   document.querySelectorAll('[data-page]').forEach(button=>button.classList.toggle('active',button.dataset.page===page));
   $('.main-content').classList.toggle('study-mode',page==='study');
-  const names={dashboard:'Dashboard',goals:'My Goals',tasks:'Daily Tasks',pending:'Pending Tasks',calendar:'Calendar',notes:'Daily Notes',progress:'My Progress',study:'Study'};
+  $('.main-content').classList.toggle('learning-mode',page==='learn'||page==='challenges');
+  const names={dashboard:'Dashboard',goals:'My Goals',tasks:'Daily Tasks',pending:'Pending Tasks',calendar:'Calendar',notes:'Daily Notes',progress:'My Progress',study:'Study',learn:'Learning Path',challenges:'Challenges',profile:'My Profile',settings:'Settings',admin:'Admin'};
   $('#page-title').textContent=names[page];
-  $('#page-subtitle').textContent=page==='dashboard'?new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}):({goals:'Keep your bigger goals in view',tasks:'Plan the work that moves you forward',pending:'Pick up where you left off',calendar:'Browse your work, day by day',notes:'Record what you accomplished',progress:'A clear view of your learning',study:'Subjects, topics, and exercises'}[page]);
-  $('#header-add').hidden=page==='goals'||page==='study';
+  $('#page-subtitle').textContent=page==='dashboard'?new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}):({goals:'Keep your bigger goals in view',tasks:'Plan the work that moves you forward',pending:'Pick up where you left off',calendar:'Browse your work, day by day',notes:'Record what you accomplished',progress:'A clear view of your learning',study:'Subjects, topics, and exercises',learn:'Learn JavaScript one chapter at a time',challenges:'Practice with blocks or code',profile:'Your account details',settings:'Manage your data and devices',admin:'View student progress and manage access'}[page]);
+  $('#header-add').hidden=['goals','study','learn','challenges','profile','settings','admin'].includes(page);
   if(page!=='study') materialize(page==='calendar'||page==='tasks'?selectedDate:today());
   render();
+  if(page==='admin'&&auth?.isAdmin&&!adminStudents)loadAdminStudents();
   if(!fromRoute)writeRoute();
 }
 function stat(label,value,note,icon='◈') { return `<div class="card stat-card"><span class="stat-icon">${icon}</span><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`; }
@@ -178,7 +183,25 @@ function githubActivityPanel(){
   const repositories=Array.isArray(githubActivity.repositories)?githubActivity.repositories:[];
   return `<section class="card panel github-activity"><div class="section-heading"><h2>GitHub activity · ${prettyDate(githubActivity.checked_date)}</h2></div><p class="muted">Checked at 10 PM. Repository pushes show activity, but do not prove who wrote the code.</p>${repositories.length?`<div class="list">${repositories.map(item=>`<div class="list-row"><div><strong>${escapeHtml(item.repo)}</strong><p>${item.status==='checked'?`${Number(item.pushes)||0} push${item.pushes===1?'':'es'} today`:escapeHtml(item.status||'Could not check')}</p></div></div>`).join('')}</div>`:'<p>No solved exercises have submitted repositories yet.</p>'}</section>`;
 }
-function render() { $('#content').innerHTML=page==='study'?`<iframe id="study-frame" class="study-frame" title="Study subjects and exercises" src="study/index.html?embedded=1&v=3${studySubjectId?`&subject=${encodeURIComponent(studySubjectId)}`:''}" loading="eager"></iframe>`:page==='progress'?`${githubActivityPanel()}${progressPage()}`:({dashboard,goals:goalsPage,tasks:tasksPage,pending:pendingPage,calendar:calendarPage,notes:notesPage}[page])(); }
+function profilePage(){
+  if(!auth)return `<div class="card account-panel"><h2>Profile</h2><p class="muted">Sign in to see your account details.</p>${cloudReady()?'<button class="button primary" type="button" data-account>Sign in</button>':''}</div>`;
+  const user=auth.user,joined=user.createdAt?new Date(user.createdAt).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'—';
+  return `<div class="account-layout"><section class="card account-panel"><p class="eyebrow">YOUR ACCOUNT</p><div class="profile-head"><span class="profile-avatar">${escapeHtml((user.name||user.email||'?').trim().charAt(0).toUpperCase())}</span><div><h2>${escapeHtml(user.name||'Student')}</h2><p>${escapeHtml(user.email)}</p></div></div><form id="profile-form"><label>Display name<input name="name" type="text" required minlength="2" maxlength="100" autocomplete="name" value="${escapeHtml(user.name||'')}"></label><div class="profile-fields"><div><span>Email address</span><strong>${escapeHtml(user.email)}</strong></div><div><span>Account type</span><strong>${auth.isAdmin?'Administrator':'Student'}</strong></div><div><span>Joined</span><strong>${escapeHtml(joined)}</strong></div></div>${PLATFORM?'<button class="button primary" type="submit">Save profile</button>':'<p class="help">Profile editing is available on the student platform.</p>'}<p id="profile-message" class="help" role="status"></p></form></section>${auth.isAdmin&&PLATFORM?'<section class="card account-panel"><p class="eyebrow">ADMINISTRATION</p><h2>Student overview</h2><p class="muted">View student progress and manage invitations.</p><button class="button secondary" type="button" data-admin>Open admin area</button></section>':''}</div>`;
+}
+function settingsPage(){return `<div class="account-layout"><section class="card account-panel"><p class="eyebrow">YOUR DATA</p><h2>Backup and restore</h2><p class="muted">Keep a copy of your tracker or restore one from a JSON backup.</p><div class="settings-actions"><button class="button secondary" type="button" data-backup>↓ Download backup</button><button class="button secondary" type="button" data-restore>↑ Restore backup</button></div></section><section class="card account-panel"><p class="eyebrow">YOUR DEVICES</p><h2>Sync devices</h2><p class="muted">${auth?'Your account keeps your tracker up to date across devices.':'Sign in on each device to keep your tracker up to date.'}</p><div class="settings-actions"><button class="button primary" type="button" data-sync-now>${auth?'↗ Sync now':'Set up sync'}</button></div><p id="settings-message" class="help" role="status"></p></section></div>`;}
+const adminDate=value=>value?new Date(value).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'—';
+const adminDuration=minutes=>`${Math.floor((Number(minutes)||0)/60)}h ${String((Number(minutes)||0)%60).padStart(2,'0')}m`;
+function adminRows(students){return students.map(student=>`<div class="admin-student-row"><span class="profile-avatar">${escapeHtml((student.name||student.email||'?').charAt(0).toUpperCase())}</span><div class="admin-student-main"><strong>${escapeHtml(student.name||student.email)}</strong><small>${escapeHtml(student.email)}</small></div><span class="badge ${student.revoked_at?'high':student.id?'low':''}">${student.revoked_at?'Access removed':student.id?'Registered':'Invited'}</span><span class="admin-last-sync">${student.last_sync?`Last sync ${adminDate(student.last_sync)}`:'No tracker data yet'}</span>${student.id?`<button class="button secondary small" type="button" data-admin-student="${escapeHtml(student.id)}">View progress</button>`:''}</div>`).join('')||'<p class="muted">No students yet. Add invited email addresses to get started.</p>';}
+function adminPage(){
+  if(!auth?.isAdmin)return '<div class="card account-panel">Admin access required.</div>';
+  if(adminSelected){const {student,learning}=adminSelected;return `<div class="admin-page"><div class="settings-actions"><button class="button secondary" type="button" data-admin-back>← All students</button><button class="button secondary" type="button" data-admin-refresh>Refresh</button></div><section class="card account-panel admin-student-head"><p class="eyebrow">STUDENT PROGRESS</p><h2>${escapeHtml(student.name||student.email)}</h2><p class="muted">${escapeHtml(student.email)} · ${student.revoked_at?'Access removed':'Registered'} · Joined ${adminDate(student.joined_at)} · ${student.last_sync?`Last synced ${adminDate(student.last_sync)}`:'No tracker data yet'}</p></section><div class="stats-grid">${stat('Study subjects',learning.subjectCount,'Learning paths','✦')}${stat('Exercises solved',`${learning.solvedCount} / ${learning.exerciseCount}`,'Across all subjects','✓')}${stat('Study time',adminDuration(learning.studyMinutes),'Logged sessions','◴')}${stat('Goals and tasks',`${learning.goalCount} / ${learning.taskCount}`,'Created in tracker','◎')}</div><section class="card account-panel"><p class="eyebrow">LEARNING PATHS</p><h2>Subject progress</h2>${learning.subjects.length?learning.subjects.map(subject=>`<details class="admin-subject"><summary><strong>${escapeHtml(subject.title)}</strong><span>${subject.solvedCount} / ${subject.exerciseCount} solved · ${adminDuration(subject.studyMinutes)}</span></summary>${subject.topics.map(topic=>`<div class="admin-topic"><strong>${escapeHtml(topic.title)}</strong>${topic.exercises.length?topic.exercises.map(exercise=>`<div class="admin-exercise"><span>${escapeHtml(exercise.title)}</span><span class="badge">${escapeHtml(exercise.status||'To do')}</span>${safeAdminGitHub(exercise.submissionUrl)?`<a href="${escapeHtml(exercise.submissionUrl)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`:''}</div>`).join(''):'<p class="muted">No exercises yet.</p>'}</div>`).join('')||'<p class="muted">No topics yet.</p>'}</details>`).join(''):'<p class="muted">No study subjects recorded yet.</p>'}</section><section class="card account-panel"><p class="eyebrow">RECENT ACTIVITY</p><h2>Study sessions</h2>${learning.recentSessions.length?learning.recentSessions.map(session=>`<div class="admin-session"><strong>${adminDate(session.date)} · ${adminDuration(session.minutes)} · ${escapeHtml(session.subject)}</strong><p>${escapeHtml(session.summary||'Study session')}</p></div>`).join(''):'<p class="muted">No study sessions logged yet.</p>'}</section></div>`;}
+  const students=adminStudents||[],registered=students.filter(student=>student.id&&!student.revoked_at).length,invited=students.filter(student=>!student.id&&!student.revoked_at).length,revoked=students.filter(student=>student.revoked_at).length;
+  return `<div class="admin-page"><div class="admin-intro"><div><p class="eyebrow">ADMIN WORKSPACE</p><h2>Students</h2><p class="muted">Track learning progress and manage who can join Daymark.</p></div><div class="settings-actions"><button class="button secondary" type="button" data-admin-refresh>↻ Refresh</button><button class="button primary" type="button" data-admin-invites>+ Manage invites</button></div></div><div class="stats-grid">${stat('Registered',registered,'Active student accounts','◉')}${stat('Invited',invited,'Awaiting registration','↗')}${stat('Access removed',revoked,'Revoked invites','×')}</div><section class="card account-panel"><div class="admin-list-head"><div><p class="eyebrow">STUDENT DIRECTORY</p><h2>All students</h2></div><label>Search students<input id="admin-search" type="search" placeholder="Name or email"></label></div><p id="admin-error" class="error" role="alert">${escapeHtml(adminError)}</p><div id="admin-student-list">${adminStudents?adminRows(students):'<p class="muted">Loading students…</p>'}</div></section></div>`;
+}
+function safeAdminGitHub(value){try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='github.com';}catch{return false;}}
+async function loadAdminStudents(){try{const result=await platformRequest('/api/admin/students');adminStudents=result.students;adminError='';}catch(error){adminError=error.message;adminStudents=[];}if(page==='admin'&&!adminSelected)render();}
+async function loadAdminStudent(studentId){try{const result=await platformRequest(`/api/admin/students/${encodeURIComponent(studentId)}`);adminSelected=result;adminError='';}catch(error){adminError=error.message;adminSelected=null;}if(page==='admin')render();}
+function render() { $('#content').innerHTML=page==='study'?`<iframe id="study-frame" class="study-frame" title="Study subjects and exercises" src="study/index.html?embedded=1&v=3${studySubjectId?`&subject=${encodeURIComponent(studySubjectId)}`:''}" loading="eager"></iframe>`:page==='learn'||page==='challenges'?`<iframe id="learn-frame" class="learn-frame" title="${page==='learn'?'Learning Path':'Challenges'}" src="learn/${page==='learn'?'index.html#/learning-path':'challenges/index.html'}" loading="eager"></iframe>`:page==='progress'?`${githubActivityPanel()}${progressPage()}`:({dashboard,goals:goalsPage,tasks:tasksPage,pending:pendingPage,calendar:calendarPage,notes:notesPage,profile:profilePage,settings:settingsPage,admin:adminPage}[page])(); }
 
 function openEditor(type,item=null) {
   editing={type,id:item?.id||null};
@@ -210,8 +233,14 @@ function deleteGoal(goalId) { const goal=goalById(goalId); if(!goal||!confirm(`D
 function deleteTemplate(templateId) { const template=data.templates.find(t=>t.id===templateId); if(!template||!confirm(`Stop the recurring schedule for “${template.title}”? Existing daily tasks will remain.`))return; data.deleted[templateId]=new Date().toISOString();data.templates=data.templates.filter(t=>t.id!==templateId); save();render(); }
 
 // Supabase is optional until the owner supplies a project URL and publishable key.
-function cloudReady(){return Boolean(CLOUD.url&&CLOUD.anonKey);}
+function cloudReady(){return PLATFORM || Boolean(CLOUD.url&&CLOUD.anonKey);}
 async function cloudRequest(path,options={}) { const response=await fetch(`${CLOUD.url}${path}`,{...options,headers:{apikey:CLOUD.anonKey,'Content-Type':'application/json',...(auth?{Authorization:`Bearer ${auth.access_token}`}:{}),...options.headers},body:options.body?JSON.stringify(options.body):undefined}); if(!response.ok){const problem=await response.json().catch(()=>({}));throw new Error(problem.msg||problem.message||problem.error_description||`Sync failed (${response.status})`);} return response.status===204?null:response.json(); }
+async function platformRequest(path, options={}) {
+  const response=await fetch(path,{method:options.method||'GET',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:options.body?JSON.stringify(options.body):undefined});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){const error=new Error(result.error||result.message||`Request failed (${response.status})`);error.status=response.status;throw error;}
+  return result;
+}
 function mergeData(local,remote) {
   const merged=blank();
   merged.categories=[...new Set([...(remote.categories||[]),...(local.categories||[])])];
@@ -230,11 +259,19 @@ function mergeData(local,remote) {
 }
 function mergeStudy(local,remote){
   if(!local)return remote||null;if(!remote)return local;
-  const localTime=local.updatedAt||'',remoteTime=remote.updatedAt||'';
-  if(localTime&&remoteTime)return localTime>=remoteTime?local:remote;
-  const primary=localTime>=remoteTime?local:remote,secondary=primary===local?remote:local;
-  const merged={...secondary,...primary};
-  for(const key of ['subjects','topics','exercises','sessions'])merged[key]=[...new Map([...(secondary[key]||[]),...(primary[key]||[])].map(item=>[item.id,item])).values()];
+  const primary=(local.updatedAt||'')>=(remote.updatedAt||'')?local:remote;
+  const merged={...remote,...local,selectedSubjectId:primary.selectedSubjectId,selectedTopicId:primary.selectedTopicId,updatedAt:[local.updatedAt,remote.updatedAt].filter(Boolean).sort().at(-1)||''};
+  merged.deleted={};
+  for(const [id,when] of Object.entries({...remote.deleted,...local.deleted}))merged.deleted[id]=[local.deleted?.[id],remote.deleted?.[id]].filter(Boolean).sort().at(-1);
+  for(const key of ['subjects','topics','exercises','sessions']){
+    const byId=new Map();
+    for(const [source,items] of [[remote,remote[key]],[local,local[key]]])for(const item of items||[]){
+      const stamped={...item,updatedAt:item.updatedAt||source.updatedAt||''};
+      const existing=byId.get(item.id);
+      if(!existing||stamped.updatedAt>=existing.updatedAt)byId.set(item.id,stamped);
+    }
+    merged[key]=[...byId.values()].filter(item=>!merged.deleted[item.id]||merged.deleted[item.id]<item.updatedAt);
+  }
   return merged;
 }
 async function refreshAuth() {
@@ -245,6 +282,7 @@ async function refreshAuth() {
   sessionStorage.setItem('daymark-auth',JSON.stringify(auth));
 }
 async function syncCloud({send=true}={}) {
+  if(PLATFORM)return syncPlatform({send});
   if(!auth || !cloudReady()) return {ok:false,message:'Connect your sync account first.'};
   if(syncInFlight) return syncInFlight;
   let needsAnotherPass=false;
@@ -273,27 +311,114 @@ async function syncCloud({send=true}={}) {
   })();
   try { return await syncInFlight; } finally { syncInFlight=null;if(needsAnotherPass)setTimeout(syncCloud,0); }
 }
+async function syncPlatform({send=true}={}) {
+  if(!auth)return {ok:false,message:'Sign in to sync.'};
+  if(syncInFlight){needsPlatformPass=true;return syncInFlight;}
+  syncInFlight=(async()=>{
+    try {
+      for(let attempt=0;attempt<3;attempt++){
+        const snapshot=await platformRequest('/api/data');
+        platformRevision=snapshot.revision;
+        const local={...data,study:readStudy()}, remote=snapshot.content||blank();
+        const merged=mergeData(local,remote);
+        if(send && JSON.stringify(merged)!==JSON.stringify(remote)){
+          try {const saved=await platformRequest('/api/data',{method:'PUT',body:{content:merged,revision:platformRevision}});platformRevision=saved.revision;}
+          catch(error){if(error.status===409)continue;throw error;}
+        }
+        const final=mergeData({...data,study:readStudy()},merged);
+        if(JSON.stringify(final)!==JSON.stringify(merged))needsPlatformPass=true;
+        const studyChanged=JSON.stringify(readStudy())!==JSON.stringify(final.study);
+        data=final;
+        localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+        if(final.study)localStorage.setItem('daymark-study-v1',JSON.stringify(final.study));
+        if(studyChanged && page==='study')$('#study-frame')?.contentWindow?.postMessage({type:'daymark-study-refresh'},location.origin);
+        materialize(today());if(page!=='study')render();
+        $('#sync-status').textContent='Synced across devices';
+        return {ok:true,message:'Tracker updated across devices.'};
+      }
+      throw new Error('Another device is updating. Try again.');
+    }catch(error){$('#sync-status').textContent='Sync failed';return {ok:false,message:error.message};}
+  })();
+  try{return await syncInFlight;}finally{syncInFlight=null;if(needsPlatformPass){needsPlatformPass=false;setTimeout(()=>{if(auth)syncPlatform();},0);}}
+}
+async function restorePlatform(){
+  try{
+    const result=await platformRequest('/api/me');
+    if(result.isAdmin){location.replace(result.adminPath);return;}
+    const previous=localStorage.getItem('daymark-active-account');
+    if(previous!==result.id){
+      if(!previous && localStorage.getItem(STORAGE_KEY))localStorage.setItem('daymark-unclaimed-backup',JSON.stringify({tracker:data,study:readStudy()}));
+      data=blank();localStorage.removeItem(STORAGE_KEY);localStorage.removeItem('daymark-study-v1');
+    }
+    localStorage.setItem('daymark-active-account',result.id);
+    auth={user:{id:result.id,email:result.email,name:result.name,createdAt:result.createdAt},isAdmin:result.isAdmin};
+    $('#admin-nav').hidden=!result.isAdmin;
+    if(page==='admin'&&!result.isAdmin)setPage('dashboard');
+    if(page==='admin'&&result.isAdmin){render();loadAdminStudents();}
+    $('#logout-button').hidden=false;$('#mobile-logout').hidden=false;$('#account-email').hidden=false;$('#account-email').textContent=result.email;
+    document.documentElement.classList.remove('platform-locked');
+    const config=await platformRequest('/api/config');platformGoogle=config.google;
+    const unclaimed=localStorage.getItem('daymark-unclaimed-backup');
+    if(unclaimed && auth.isAdmin && confirm('This device has tracker data saved before accounts were enabled. Import it into your admin account?')){
+      try{const old=JSON.parse(unclaimed);data=mergeData(data,{...blank(),...old.tracker,study:old.study||null});if(data.study)localStorage.setItem('daymark-study-v1',JSON.stringify(data.study));localStorage.removeItem('daymark-unclaimed-backup');}catch{alert('The older local data could not be imported. Your backup is still saved on this device.');}
+    }
+    await syncPlatform();
+  }catch(error){auth=null;$('#admin-nav').hidden=true;document.documentElement.classList.add('platform-locked');if(!localStorage.getItem('daymark-active-account') && localStorage.getItem(STORAGE_KEY))localStorage.setItem('daymark-unclaimed-backup',JSON.stringify({tracker:data,study:readStudy()}));data=blank();localStorage.removeItem(STORAGE_KEY);localStorage.removeItem('daymark-study-v1');$('#sync-status').textContent='Sign in to sync';location.replace('/login.html');}
+  finally{document.documentElement.classList.remove('platform-loading');}
+}
 function showSync() {
+  if(PLATFORM){showPlatformAccount();return;}
   $('#sync-content').innerHTML=cloudReady()?auth?`<p class="notice">Signed in as ${escapeHtml(auth.user?.email||'your account')}. Goals, tasks, notes, and Study sync while this tracker is open.</p><div class="modal-actions"><button class="button danger" id="sign-out">Sign out</button></div>`:`<p class="help">Use the same account on your laptop and phone to keep both devices up to date.</p><div class="auth-grid"><form id="sync-form" class="sync-form"><h3>Sign in</h3><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button class="button primary" type="submit">Sign in & sync</button></form><form id="register-form" class="sync-form"><h3>Create account</h3><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required minlength="8" autocomplete="new-password"></label><button class="button secondary" type="submit">Register</button></form></div><div class="auth-google"><button class="button secondary" type="button" id="google-sign-in">Continue with Google</button></div><p id="sync-error" class="error" role="alert"></p><p id="sync-message" class="help" role="status"></p>`:`<p class="notice">Accounts are being prepared for Cloudflare hosting. This GitHub Pages version still saves on this device until the authentication project is connected.</p>`;
   $('#sync-dialog').showModal();
 }
-async function signIn(event) { event.preventDefault(); const form=new FormData(event.currentTarget); $('#sync-error').textContent=''; try { auth=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:{email:form.get('email'),password:form.get('password')}}); sessionStorage.setItem('daymark-auth',JSON.stringify(auth)); await syncCloud(); $('#sync-dialog').close(); } catch(e) { $('#sync-error').textContent=e.message; } }
-async function registerAccount(event){event.preventDefault();const form=new FormData(event.currentTarget);$('#sync-error').textContent='';$('#sync-message').textContent='';try{const result=await cloudRequest('/auth/v1/signup',{method:'POST',body:{email:form.get('email'),password:form.get('password')}});if(result.access_token){auth=result;sessionStorage.setItem('daymark-auth',JSON.stringify(auth));await syncCloud();$('#sync-dialog').close();}else $('#sync-message').textContent='Account created. Check your email for a confirmation link, then sign in.';}catch(error){$('#sync-error').textContent=error.message;}}
-function googleSignIn(){if(!cloudReady())return;const redirect=`${location.origin}${location.pathname}`;location.href=`${CLOUD.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;}
+function showPlatformAccount(){
+  if(!auth){location.href='/login.html';return;}
+  $('#sync-content').innerHTML=`<p class="notice">Signed in as ${escapeHtml(auth.user.email)}. Your tracker syncs to this account.</p><div class="modal-actions">${auth.isAdmin?'<button class="button secondary" id="admin-panel" type="button">Manage students</button>':''}<button class="button danger" id="sign-out" type="button">Sign out</button></div><p id="sync-error" class="error" role="alert"></p>`;
+  if(!$('#sync-dialog').open)$('#sync-dialog').showModal();
+  $('#sync-dialog [data-close]').hidden=!auth;
+}
+async function showAdminPanel(){
+  try{const result=await platformRequest('/api/admin/invites');
+    $('#sync-content').innerHTML=`<div class="admin-panel"><p class="help">Add student email addresses. Each new student gets a one-time code that appears once; share it privately.</p><form id="admin-invite-form"><label>Student emails (one per line or comma separated)<textarea name="emails" required rows="5" placeholder="student@example.com"></textarea></label><button class="button primary" type="submit">Add students & generate codes</button></form><div id="admin-codes" class="notice" hidden></div><h3>Allowed students · ${result.invites.filter(row=>!row.revoked_at).length}</h3><div class="admin-list">${result.invites.map(row=>`<div class="admin-row"><span>${escapeHtml(row.email)} · ${row.revoked_at?'Revoked':row.used_at?'Registered':'Invited'}</span>${row.revoked_at?'':`<button class="button secondary" data-revoke="${escapeHtml(row.email)}" type="button">Remove access</button>`}</div>`).join('')||'<p>No students added yet.</p>'}</div><div class="modal-actions"><button class="button secondary" id="admin-back" type="button">Back</button></div><p id="sync-error" class="error" role="alert"></p></div>`;
+  }catch(error){$('#sync-error').textContent=error.message;}
+}
+async function signOutPlatform(){try{await platformRequest('/api/auth/sign-out',{method:'POST'});}catch(error){alert(`Could not log out: ${error.message}`);return;}auth=null;data=blank();githubActivity=null;localStorage.removeItem(STORAGE_KEY);localStorage.removeItem('daymark-study-v1');localStorage.removeItem('daymark-active-account');location.replace('/login.html');}
+async function signIn(event) { event.preventDefault(); const form=new FormData(event.currentTarget); $('#sync-error').textContent=''; try { if(PLATFORM){await platformRequest('/api/auth/sign-in/email',{method:'POST',body:{email:form.get('email'),password:form.get('password')}});await restorePlatform();if(auth)$('#sync-dialog').close();return;} auth=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:{email:form.get('email'),password:form.get('password')}}); sessionStorage.setItem('daymark-auth',JSON.stringify(auth)); await syncCloud(); $('#sync-dialog').close(); } catch(e) { $('#sync-error').textContent=e.message; } }
+async function registerAccount(event){event.preventDefault();const form=new FormData(event.currentTarget);$('#sync-error').textContent='';$('#sync-message').textContent='';try{if(PLATFORM){const email=String(form.get('email')).trim();if(email.toLowerCase()==='qaevolveofficial@gmail.com')await platformRequest('/api/admin/bootstrap',{method:'POST',body:{email,code:form.get('code')}});const result=await platformRequest('/api/register',{method:'POST',body:{name:form.get('name'),email,code:form.get('code'),password:form.get('password')}});$('#sync-message').textContent=result.message;return;}const result=await cloudRequest('/auth/v1/signup',{method:'POST',body:{email:form.get('email'),password:form.get('password')}});if(result.access_token){auth=result;sessionStorage.setItem('daymark-auth',JSON.stringify(auth));await syncCloud();$('#sync-dialog').close();}else $('#sync-message').textContent='Account created. Check your email for a confirmation link, then sign in.';}catch(error){$('#sync-error').textContent=error.message;}}
+function googleSignIn(){if(!cloudReady())return;if(PLATFORM){platformRequest('/api/auth/sign-in/social',{method:'POST',body:{provider:'google',callbackURL:location.origin+location.pathname}}).then(result=>{if(result.url)location.href=result.url;}).catch(error=>{$('#sync-error').textContent=error.message;});return;}const redirect=`${location.origin}${location.pathname}`;location.href=`${CLOUD.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;}
 async function consumeOAuthRedirect(){if(!location.hash.startsWith('#access_token='))return false;const params=new URLSearchParams(location.hash.slice(1));const token=params.get('access_token'),refresh=params.get('refresh_token');history.replaceState(null,'',`${location.pathname}#/dashboard`);if(!token||!refresh)return false;auth={access_token:token,refresh_token:refresh,expires_at:Math.floor(Date.now()/1000)+Number(params.get('expires_in')||3600)};try{auth.user=await cloudRequest('/auth/v1/user');sessionStorage.setItem('daymark-auth',JSON.stringify(auth));await syncCloud();return true;}catch(error){auth=null;$('#sync-status').textContent='Sign in failed';return false;}}
-async function restoreAuth() { if(!cloudReady())return; try { auth=JSON.parse(sessionStorage.getItem('daymark-auth')||'null'); if(auth)await syncCloud(); }catch {auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-status').textContent='Sign in to sync';} }
+async function restoreAuth() { if(PLATFORM){await restorePlatform();return;} if(!cloudReady())return; try { auth=JSON.parse(sessionStorage.getItem('daymark-auth')||'null'); if(auth)await syncCloud(); }catch {auth=null;sessionStorage.removeItem('daymark-auth');$('#sync-status').textContent='Sign in to sync';} }
 
 $('#navigation').addEventListener('click',e=>{const button=e.target.closest('[data-page]');if(button)setPage(button.dataset.page);});
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==$('#learn-frame')?.contentWindow||e.data?.type!=='daymark-learn-page')return;
+  const next=e.data.page;
+  if(!['learn','challenges'].includes(next)||page===next)return;
+  page=next;
+  document.querySelectorAll('[data-page]').forEach(button=>button.classList.toggle('active',button.dataset.page===page));
+  $('#page-title').textContent=next==='learn'?'Learning Path':'Challenges';
+  $('#page-subtitle').textContent=next==='learn'?'Learn JavaScript one chapter at a time':'Practice with blocks or code';
+  writeRoute(true);
+});
 window.addEventListener('message',e=>{
   const frame=$('#study-frame');if(e.origin!==location.origin||e.source!==frame?.contentWindow)return;
   if(e.data?.type==='daymark-study-dialog'){frame.scrollIntoView({block:'start'});return;}
   if(e.data?.type==='daymark-study-route'){studySubjectId=e.data.subjectId||'';writeRoute();return;}
-  if(e.data?.type==='daymark-study-changed'){if(auth)syncCloud();return;}
+  if(e.data?.type==='daymark-study-changed'){if(auth){clearTimeout(syncTimer);syncTimer=setTimeout(syncCloud,900);}return;}
   if(e.data?.type==='daymark-study-height'){const height=Number(e.data.height);if(Number.isFinite(height)&&height>0)frame.style.height=`${Math.min(Math.max(height+2,500),50000)}px`;}
 });
 $('#content').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go)setPage(b.dataset.go);
+  else if(b.hasAttribute('data-backup'))downloadBackup();
+  else if(b.hasAttribute('data-restore'))$('#restore-file').click();
+  else if(b.hasAttribute('data-account'))showSync();
+  else if(b.hasAttribute('data-admin'))setPage('admin');
+  else if(b.hasAttribute('data-admin-invites')){showPlatformAccount();showAdminPanel();}
+  else if(b.hasAttribute('data-admin-refresh')){adminStudents=null;adminSelected=null;render();loadAdminStudents();}
+  else if(b.hasAttribute('data-admin-back')){adminSelected=null;render();}
+  else if(b.dataset.adminStudent){adminSelected=null;$('#admin-student-list').innerHTML='<p class="muted">Loading progress…</p>';loadAdminStudent(b.dataset.adminStudent);}
+  else if(b.hasAttribute('data-sync-now')){if(!auth){showSync();return;}b.disabled=true;syncCloud().then(result=>{const message=$('#settings-message');if(message)message.textContent=result.message;b.disabled=false;});}
   else if(b.hasAttribute('data-new-goal'))openEditor('goal');
   else if(b.hasAttribute('data-new-task'))openEditor('task');
   else if(b.dataset.toggleGoal)toggleGoal(b.dataset.toggleGoal);
@@ -313,23 +438,27 @@ $('#content').addEventListener('click',e=>{
   else if(b.dataset.range){pendingRange=b.dataset.range;render();}
 });
 $('#content').addEventListener('change',e=>{const el=e.target;if(el.dataset.complete)completeTask(data.tasks.find(t=>t.id===el.dataset.complete));else if(el.id==='date-picker'){selectedDate=el.value;if(page==='pending')pendingRange='date';materialize(selectedDate);render();writeRoute();}else if(el.id==='pending-goal'){pendingGoal=el.value;render();}else if(el.id==='pending-priority'){pendingPriority=el.value;render();}});
+$('#content').addEventListener('input',e=>{if(e.target.id==='admin-search'){const query=e.target.value.trim().toLowerCase(),list=$('#admin-student-list');if(list)list.innerHTML=adminRows((adminStudents||[]).filter(student=>`${student.name||''} ${student.email}`.toLowerCase().includes(query)));}});
 $('#editor-fields').addEventListener('change',e=>{if(e.target.id==='frequency')recurrenceFields();else if(e.target.id==='task-category'){const field=$('#new-category-field');field.hidden=e.target.value!=='__new__';if(!field.hidden)field.querySelector('input').focus();}});
 $('#editor-form').addEventListener('submit',submitEditor);
 $('#report-study-fields').addEventListener('change',e=>{if(e.target.id==='report-subject')renderReportTopics();});
 $('#report-form').addEventListener('submit',e=>{e.preventDefault();const task=data.tasks.find(t=>t.id===reporting),v=Object.fromEntries(new FormData(e.currentTarget).entries());if(!task)return;task.report={learned:v.learned.trim(),topics:v.topics.trim(),hours:Number(v.hours),exercises:v.exercises.trim(),difficulties:v.difficulties.trim(),tomorrow:v.tomorrow.trim(),studySubjectId:v.studySubjectId||'',studyTopicId:v.studyTopicId||'',date:today()};task.completedAt=new Date().toISOString();touch(task);try{linkStudyReport(task);}catch(error){alert('Your task was completed, but Study time could not be saved: '+error.message);}save();$('#report-dialog').close();render();});
 $('#note-form').addEventListener('submit',saveNote);
-document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))e.target.closest('dialog').close();});
+$('#content').addEventListener('submit',async e=>{if(e.target.id!=='profile-form')return;e.preventDefault();const form=e.target,message=$('#profile-message'),button=form.querySelector('[type="submit"]'),name=String(new FormData(form).get('name')||'').trim();if(!PLATFORM||!auth)return;button.disabled=true;message.textContent='Saving…';try{const result=await platformRequest('/api/me',{method:'PATCH',body:{name}});auth.user.name=result.name;render();$('#profile-message').textContent='Profile saved. Your name will appear on your other devices.';}catch(error){message.textContent=error.message;button.disabled=false;}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-close]')){const dialog=e.target.closest('dialog');if(PLATFORM&&!auth&&dialog?.id==='sync-dialog')return;dialog.close();}});
+$('#sync-dialog').addEventListener('cancel',e=>{if(PLATFORM&&!auth)e.preventDefault();});
+$('#sync-dialog').addEventListener('close',()=>{if(page==='admin'&&auth?.isAdmin)loadAdminStudents();});
 $('#header-add').addEventListener('click',()=>openEditor('task'));
-$('#header-sync').addEventListener('click',showSync);
-$('#sync-button').addEventListener('click',showSync);
-$('#backup-button').addEventListener('click',()=>downloadBackup());
-$('#restore-button').addEventListener('click',()=>$('#restore-file').click());
+$('#logout-button').addEventListener('click',signOutPlatform);
+$('#mobile-logout').addEventListener('click',signOutPlatform);
+$('#mobile-profile').addEventListener('click',()=>setPage('profile'));
+$('#mobile-settings').addEventListener('click',()=>setPage('settings'));
 $('#restore-file').addEventListener('change',e=>restoreBackup(e.target.files[0]));
-$('#sync-content').addEventListener('submit',e=>{if(e.target.id==='sync-form')signIn(e);else if(e.target.id==='register-form')registerAccount(e);});
-$('#sync-content').addEventListener('click',e=>{if(e.target.id==='google-sign-in')googleSignIn();else if(e.target.id==='sign-out'){auth=null;githubActivity=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';render();}});
+$('#sync-content').addEventListener('submit',async e=>{if(e.target.id==='sync-form')signIn(e);else if(e.target.id==='register-form')registerAccount(e);else if(e.target.id==='admin-invite-form'){e.preventDefault();try{const result=await platformRequest('/api/admin/invites',{method:'POST',body:{emails:new FormData(e.target).get('emails')}});const box=$('#admin-codes');box.hidden=false;box.innerHTML=`<strong>Copy these codes now. They will not be shown again.</strong><textarea readonly rows="${Math.min(12,result.invites.length+1)}">${result.invites.map(row=>`${row.email},${row.code||'Already registered — Google or existing password sign-in'}`).join('\n')}</textarea><button class="button secondary" id="copy-admin-codes" type="button">Copy codes</button>`;}catch(error){$('#sync-error').textContent=error.message;}}});
+$('#sync-content').addEventListener('click',async e=>{if(e.target.id==='google-sign-in')googleSignIn();else if(e.target.id==='sign-out'){if(PLATFORM){await signOutPlatform();return;}auth=null;githubActivity=null;sessionStorage.removeItem('daymark-auth');$('#sync-dialog').close();$('#sync-status').textContent='Saved on this device';render();}else if(e.target.id==='admin-panel')showAdminPanel();else if(e.target.id==='admin-back')showPlatformAccount();else if(e.target.id==='copy-admin-codes')navigator.clipboard?.writeText($('#admin-codes textarea').value);else if(e.target.dataset.revoke){if(!confirm(`Remove access for ${e.target.dataset.revoke}?`))return;try{await platformRequest('/api/admin/invites',{method:'DELETE',body:{email:e.target.dataset.revoke}});showAdminPanel();}catch(error){$('#sync-error').textContent=error.message;}}});
 window.addEventListener('focus',()=>{if(auth)syncCloud();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth)syncCloud();});
-setInterval(()=>{if(auth&&!document.hidden)syncCloud();},30000);
+setInterval(()=>{if(auth&&!document.hidden)syncCloud();},PLATFORM?600000:30000);
 function navigateRoute(){const before=page,subject=studySubjectId,next=readRoute();if(before==='study'&&next==='study'&&$('#study-frame')){$('#study-frame').contentWindow?.postMessage({type:'daymark-study-navigate',subjectId:studySubjectId},location.origin);return;}setPage(next,true);}
 window.addEventListener('popstate',navigateRoute);
 window.addEventListener('hashchange',navigateRoute);
@@ -337,4 +466,3 @@ const oauthRedirect=location.hash.startsWith('#access_token=');
 if(oauthRedirect)consumeOAuthRedirect();
 setPage(readRoute(),true);writeRoute(true);
 if(!oauthRedirect)restoreAuth();
-

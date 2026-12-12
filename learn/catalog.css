@@ -1,0 +1,63 @@
+.repo-curriculum,.repo-practice{margin-top:28px;padding:26px;border:1px solid #58678d;border-radius:18px;background:#151d35;color:#ecf1ff}
+.catalog-heading{display:flex;align-items:start;justify-content:space-between;gap:20px;margin-bottom:20px}
+.catalog-heading h2{font:700 clamp(1.45rem,2.6vw,2rem) 'Space Grotesk',sans-serif;letter-spacing:-.04em;margin:8px 0}
+.catalog-heading p{color:#b4c5e6;line-height:1.55;margin:0;max-width:650px}
+.catalog-heading>span{white-space:nowrap;border:1px solid #6a70a6;background:#262b4e;border-radius:8px;padding:8px 11px;color:#cbb9ff;font-size:.78rem;font-weight:700}
+.catalog-search-label,.practice-filter label,.practice-draft label{display:block;color:#dce8ff;font-size:.82rem;font-weight:800;margin:0 0 7px}
+.catalog-search,.practice-filter select,.practice-draft textarea{width:100%;border:1px solid #627197;border-radius:9px;background:#0f1830;color:#f0f5ff;padding:11px 13px;font:inherit}
+.catalog-search:focus,.practice-filter select:focus,.practice-draft textarea:focus{outline:2px solid #b9a3ff;outline-offset:2px}
+.curriculum-chapters{display:grid;gap:9px;margin-top:16px}
+.chapter-group{border:1px solid #4c5c80;border-radius:12px;background:#1d2742;overflow:hidden}
+.chapter-group>summary{display:flex;align-items:center;gap:12px;padding:15px;list-style:none;cursor:pointer}
+.chapter-group>summary::-webkit-details-marker{display:none}
+.chapter-number{display:grid;place-items:center;min-width:35px;height:35px;border-radius:8px;background:#3d356a;color:#d8c8ff;font-weight:800;font-size:.75rem}
+.chapter-group summary strong{font-size:.89rem;flex:1}.chapter-group summary small{color:#9eb1d5;font-size:.72rem}.chapter-chevron{color:#ae99f1}
+.chapter-group[open] .chapter-chevron{transform:rotate(180deg)}
+.concept-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:4px 13px 14px}
+.concept-card{min-width:0;padding:15px;border:1px solid #48597a;border-radius:10px;background:#111b32}
+.concept-card h3{font:700 .91rem 'Space Grotesk',sans-serif;margin:0 0 8px}
+.concept-card p{color:#bdcbe6;line-height:1.5;font-size:.78rem;margin:0 0 8px}
+.concept-card .concept-why{color:#99b6df}
+.concept-card a,.practice-task a{display:inline-block;color:#98e5cd;font-size:.78rem;font-weight:800;text-decoration:none;margin-top:3px}
+.concept-card a:hover,.practice-task a:hover{text-decoration:underline}
+.practice-filter{display:flex;align-items:center;gap:12px;margin-bottom:14px}.practice-filter label{margin:0}.practice-filter select{width:min(420px,100%);font-size:.82rem}.practice-filter>span{margin-left:auto;color:#adbbd9;font-size:.75rem;white-space:nowrap}
+.practice-detail{border:1px solid #536181;border-radius:13px;background:#1b2540;padding:20px}.practice-detail-head>span{color:#a997f3;font-size:.75rem;font-weight:800}.practice-detail h3{font:700 1.36rem 'Space Grotesk',sans-serif;margin:7px 0}.practice-detail-head p,.practice-task p{color:#bfd0e9;line-height:1.6;font-size:.86rem;margin:0}
+.practice-task{border-top:1px solid #ffffff20;margin-top:18px;padding-top:17px}.practice-task strong{display:block;margin-bottom:7px;font-size:.84rem}.practice-task a{margin-top:13px}
+.practice-draft{margin-top:20px}.practice-draft textarea{display:block;min-height:190px;font:500 .84rem/1.6 Consolas,monospace;resize:vertical}.practice-draft p{color:#9fb1d3;font-size:.74rem;line-height:1.5}
+.practice-draft button,.practice-footer button{border:1px solid #7969b1;border-radius:8px;background:#302c57;color:#eee8ff;padding:10px 13px;font:800 .79rem 'DM Sans',sans-serif;cursor:pointer}.practice-draft button:hover,.practice-footer button:hover:not(:disabled){background:#4e3b80}.practice-footer button:disabled{opacity:.4;cursor:default}
+.practice-draft pre{min-height:40px;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#9ce6cc;border:1px solid #4d5c7f;border-radius:8px;background:#0b152b;padding:10px;font:.76rem/1.5 Consolas,monospace}
+.practice-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.practice-footer span{color:#97e1c8;font-size:.78rem;font-weight:800;margin-right:auto}
+@media(max-width:800px){.concept-list{grid-template-columns:1fr}.catalog-heading{display:block}.catalog-heading>span{display:inline-block;margin-top:12px}.repo-curriculum,.repo-practice{padding:16px}.chapter-group>summary{flex-wrap:wrap}.chapter-group summary small{order:3;width:100%;padding-left:47px}.practice-filter{flex-wrap:wrap}.practice-filter select{width:100%}.practice-filter>span{margin:0}}
+
+@media(min-width:761px){.sidebar{height:100vh;position:sticky;top:0;overflow-y:auto}.sidebar-foot{margin-top:22px}}
+.sidebar-chapter-label{display:block;color:#afbfdf;font-size:.7rem;margin:0 11px 7px}
+.sidebar-chapter-select{display:block;width:calc(100% - 12px);margin:0 6px;padding:10px 8px;border:1px solid #67769b;border-radius:8px;background:#1c2743;color:#f0f3ff;font:700 .78rem 'DM Sans',Arial,sans-serif}
+.sidebar-concepts{max-height:248px;overflow-y:auto;margin:10px 6px 0;padding-right:3px;display:grid;gap:5px}
+.sidebar-concept{padding:8px 9px;border-left:2px solid #665a95;background:#1b2340;border-radius:0 7px 7px 0}
+.sidebar-concept button{display:block;border:0;background:transparent;color:#e2e9ff;text-align:left;padding:0;font:800 .75rem/1.35 'DM Sans',Arial,sans-serif}
+.sidebar-concept button:hover{text-decoration:underline}
+.sidebar-concept a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8cdcc5;text-decoration:none;font-size:.65rem;margin-top:4px}
+.sidebar-concept a:hover{text-decoration:underline}
+.view-curriculum{display:block;width:calc(100% - 12px);margin:10px 6px 0;border:1px solid #7a70af;border-radius:8px;background:#302a55;color:#e7ddff;padding:10px;font:800 .74rem 'DM Sans',Arial,sans-serif;text-align:left;cursor:pointer}
+.view-curriculum:hover{background:#463875}
+#lesson-nav{margin:10px 0 0}
+.example-files{border:1px solid #4c5b7b;border-radius:8px;padding:8px 10px;margin:10px 0;background:#1c2943}
+.example-files summary{cursor:pointer;color:#d4c4ff;font-size:.76rem;font-weight:800}
+.example-files>a{display:block;overflow-wrap:anywhere;margin:8px 0 0;color:#9de6d0;font-size:.74rem;text-decoration:none}
+.example-files>a:hover{text-decoration:underline}
+.concept-card>a{margin-top:8px}
+
+.open-concept-lesson{display:inline-block;margin:4px 10px 5px 0!important;padding:8px 10px;border-radius:7px;background:#a78dff;color:#17122d!important;font-weight:800;text-decoration:none}
+.open-concept-lesson:hover{background:#c5b5ff;text-decoration:none!important}
+.practice-lesson-link{display:inline-block;margin-top:10px;padding:9px 12px;border-radius:8px;background:#a78dff;color:#17122d;font-weight:800;text-decoration:none}
+.practice-lesson-link:hover{background:#c5b5ff}
+.practice-lesson-link[hidden]{display:none}
+.chapter-lesson-heading{margin-top:8px}
+.chapter-source{border-top:1px solid #ffffff24;margin-top:19px;padding-top:18px}
+.chapter-source strong{display:block;font-size:.8rem;margin-bottom:9px}
+.chapter-source a{display:block;color:#91e4ce;font-size:.75rem;overflow-wrap:anywhere;margin:8px 0;text-decoration:none}
+.chapter-source a:hover{text-decoration:underline}
+.chapter-lesson-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:15px;border:1px solid #465778;border-radius:11px;background:#18233d}
+.chapter-lesson-navigation button{border:1px solid #6a6ea4;border-radius:8px;background:#302b54;color:#eee8ff;padding:10px 12px;font:800 .78rem 'DM Sans',Arial,sans-serif;cursor:pointer}
+.chapter-lesson-navigation button:disabled{opacity:.4;cursor:default}
+.chapter-lesson-navigation span{color:#b2c1e0;font-size:.76rem}

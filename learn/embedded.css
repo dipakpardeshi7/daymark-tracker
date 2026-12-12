@@ -1,0 +1,7 @@
+html.in-daymark .app,html.in-daymark .app-shell{display:block;min-height:0}
+html.in-daymark .sidebar,html.in-daymark .mobile-nav{display:none!important}
+html.in-daymark .topbar{display:none}
+html.in-daymark .content{max-width:none;padding:20px clamp(14px,2vw,30px) 60px}
+html.in-daymark main{min-width:0;width:100%}
+html.in-daymark .learning-back{display:none}
+html.in-daymark dialog{max-height:min(90vh,900px)}

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1022">
+  <title>Daymark Learn · Learning & Challenges</title>
+  <meta name="description" content="Guided learning paths and coding challenges, with interactive JavaScript lessons.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="catalog.css">
+  <link rel="stylesheet" href="overview.css">
+  <link rel="stylesheet" href="embedded.css">
+  <script src="embedded.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="brand"><span class="brand-mark">✦</span><span>Daymark <em>Learn</em></span></div>
+      <nav class="primary-nav" aria-label="Learning navigation"><a href="#/learning-path" id="nav-learning-path" class="main-nav-item"><span aria-hidden="true">▦</span><span>Learning Path</span></a><div class="active-path-row"><a href="#/learning-path/javascript" id="active-path-link" class="active-path-link"><span id="active-path-icon">JS</span><span id="active-path-name">JavaScript</span></a><details id="path-picker" class="path-picker"><summary aria-label="Choose a learning path">⌄</summary><div class="path-options"><a href="#/learning-path/javascript" id="nav-javascript">JavaScript <small>Interactive</small></a><a href="#/learning-path/typescript" id="nav-typescript">TypeScript <small>Preview</small></a></div></details></div><a href="challenges/index.html" id="nav-challenges" class="main-nav-item"><span aria-hidden="true">✦</span><span>Challenges</span></a></nav>
+      <div id="javascript-sidebar" hidden>
+      <div class="side-label">YOUR COURSE</div>
+      <div class="course-name"><span class="js-mark">JS</span><div><strong>JavaScript</strong><small>From Zero to Hero</small></div></div>
+      <div class="side-label module-label">REPOSITORY CHAPTERS</div>
+      <label class="sidebar-chapter-label" for="sidebar-chapter-select">Browse 28 JavaScript chapters</label>
+      <select id="sidebar-chapter-select" class="sidebar-chapter-select"></select>
+      <nav id="sidebar-concepts" class="sidebar-concepts" aria-label="Concepts and examples in selected chapter"></nav>
+      <button type="button" id="view-curriculum" class="view-curriculum">View all chapters and examples</button>
+      <div class="side-label module-label">STARTER PRACTICE</div>
+      <div class="side-progress"><div><span>Interactive lessons</span><strong id="side-progress-count">0 / 4</strong></div><div class="progress-track"><span id="side-progress-bar"></span></div></div>
+      <nav id="lesson-nav" aria-label="Starter lessons"></nav>
+      </div>
+      <div class="sidebar-foot">Learning and Challenges.<br>Progress stays in this browser.</div>
+    </aside>
+
+    <main>
+      <header class="topbar"><div class="mobile-brand"><span class="brand-mark">✦</span><strong>Daymark Learn</strong></div><div class="breadcrumb" id="breadcrumb">LEARNING PATH</div><span class="demo-chip">✦ LEARNING PATH</span></header>
+      <nav class="mobile-nav" aria-label="Mobile learning navigation"><a href="#/learning-path">Learning Path</a><a href="challenges/index.html">Challenges</a></nav>
+      <div class="mobile-path-picker"><label for="mobile-path-select">Active learning path</label><select id="mobile-path-select"><option value="javascript">JavaScript</option><option value="typescript">TypeScript</option></select></div>
+      <div class="content">
+        <div id="paths-view" hidden>
+          <section class="paths-hero"><span class="eyebrow">LEARN · BUILD · CHALLENGE</span><h1>Choose a skill.<br><em>Keep growing.</em></h1><p>Learn a concept, practise it beside the lesson, then test yourself in Challenges. Explore lessons and challenges in one place.</p></section>
+          <div class="section-heading"><div><span class="eyebrow">EXPLORE SKILLS</span><h2>Learning paths</h2><p>Start with JavaScript. TypeScript shows how another skill can sit beside it.</p></div></div>
+          <div class="skill-grid"><article class="skill-card javascript-skill"><div class="skill-top"><span class="skill-logo">JS</span><span class="skill-state">INTERACTIVE</span></div><h3>JavaScript</h3><p>Start from values and variables, then learn decisions, functions, and arrays through small programs.</p><div class="skill-meta"><span>4 starter lessons</span><span id="javascript-card-progress">0 / 4 complete</span></div><a class="skill-action" href="#/learning-path/javascript">Open JavaScript path <span aria-hidden="true">↗</span></a></article><article class="skill-card typescript-skill"><div class="skill-top"><span class="skill-logo">TS</span><span class="skill-state planned">PATH PREVIEW</span></div><h3>TypeScript</h3><p>See how a separate TypeScript series could teach types, interfaces, functions, and safe application code.</p><div class="skill-meta"><span>Roadmap preview</span><span>Lessons coming later</span></div><a class="skill-action secondary" href="#/learning-path/typescript">View TypeScript plan <span aria-hidden="true">↗</span></a></article><article class="skill-card challenge-skill"><div class="skill-top"><span class="skill-logo">✦</span><span class="skill-state">PRACTICE</span></div><h3>Challenges</h3><p>Take on two JavaScript missions with blocks or code. Complete three difficulty levels, review tests, and earn XP.</p><div class="skill-meta"><span id="challenge-card-progress">0 / 2 challenges</span><span id="challenge-card-xp">0 XP</span></div><a class="skill-action" href="challenges/index.html">Open Challenges <span aria-hidden="true">↗</span></a></article></div>
+        </div>
+        <div id="typescript-view" hidden><a class="back-link" href="#/learning-path">← All learning paths</a><section class="paths-hero typescript-hero"><span class="eyebrow">SKILL PATH PREVIEW</span><h1>TypeScript:<br><em>write with confidence.</em></h1><p>A separate learning path can live here. This page shows its planned structure; interactive TypeScript lessons have not been built yet.</p></section><div class="section-heading"><div><span class="eyebrow">PLANNED ROADMAP</span><h2>What students would learn</h2></div></div><div class="planned-list"><div><span>01</span><strong>Types &amp; annotations</strong><small>Name the kinds of values your code accepts.</small></div><div><span>02</span><strong>Functions &amp; interfaces</strong><small>Describe reusable inputs and object shapes.</small></div><div><span>03</span><strong>Working with real data</strong><small>Use TypeScript in practical browser and automation code.</small></div></div></div>
+        <div id="javascript-view" hidden><div id="javascript-standard-view"><a class="back-link" href="#/learning-path/javascript">← Course map</a>
+        <section class="hero" aria-labelledby="course-title">
+          <div class="hero-copy"><span class="eyebrow">A GUIDED LEARNING PATH</span><h1 id="course-title">JavaScript:<br><em>Zero to Hero.</em></h1><p>Learn one idea at a time. Build a tiny program beside the lesson, see the JavaScript it creates, and move forward when it works.</p><div class="hero-tags"><span>4 interactive starter lessons</span><span>Learn + practise together</span></div></div>
+          <div class="hero-progress"><div class="progress-ring" id="progress-ring"><strong id="hero-percent">0%</strong><span>starter path</span></div><small id="hero-progress-note">Your first step starts here</small></div>
+        </section>
+
+        <section class="repo-curriculum" id="repo-curriculum"><div class="catalog-heading"><div><span class="eyebrow">FROM THE JAVASCRIPT REPOSITORY</span><h2>Full JavaScript learning path</h2><p>Choose a chapter, read its concepts, and open the linked code examples. Practice files appear in the challenge queue in the same order.</p></div><span id="curriculum-count"></span></div><label class="catalog-search-label" for="concept-search">Find a chapter or concept</label><input id="concept-search" class="catalog-search" type="search" placeholder="Search chapters and concepts"><div id="curriculum-chapters" class="curriculum-chapters"></div></section>
+
+        <div class="section-heading"><div><span class="eyebrow">INTERACTIVE STARTER PRACTICE</span><h2 id="lesson-heading">Values &amp; variables</h2><p id="lesson-subheading">Understand the idea, then make it work.</p></div><span class="lesson-position" id="lesson-position">Lesson 1 of 4</span></div>
+
+        <div class="lesson-grid">
+          <article class="lesson-card" aria-labelledby="concept-title">
+            <span class="card-kicker">01 · LEARN THE IDEA</span>
+            <h3 id="concept-title"></h3>
+            <p class="concept-text" id="concept-copy"></p>
+            <div class="analogy"><span>✦ THINK OF IT LIKE THIS</span><p id="analogy-copy"></p></div>
+            <div class="example-heading"><strong>See a working example</strong><span>Tap a line to understand it</span></div>
+            <div class="example-code" id="example-code" aria-label="Worked JavaScript example"></div>
+            <p class="line-explanation" id="line-explanation" aria-live="polite"></p>
+            <div class="takeaway"><span>KEY IDEA</span><p id="takeaway-copy"></p></div>
+          </article>
+
+          <section class="practice-card" aria-labelledby="practice-title">
+            <div class="practice-heading"><div><span class="card-kicker">02 · TRY IT YOURSELF</span><h3 id="practice-title">Build a tiny program</h3></div><span class="practice-badge" id="practice-badge">IN PROGRESS</span></div>
+            <p class="practice-prompt" id="practice-prompt"></p>
+            <div class="practice-goal"><span>EXPECTED OUTPUT</span><code id="expected-output"></code></div>
+            <div class="lesson-levels"><div class="level-heading"><strong>Choose practice difficulty</strong><span id="level-progress">0 of 3 levels complete</span></div><div class="level-buttons" role="group" aria-label="Lesson practice difficulty"><button type="button" data-level="0" aria-pressed="true"><small>LEVEL 01</small><strong>Guided</strong><span>Fewer choices and a head start</span><em>Ready</em></button><button type="button" data-level="1" aria-pressed="false"><small>LEVEL 02</small><strong>Build it</strong><span>Place every part yourself</span><em>Ready</em></button><button type="button" data-level="2" aria-pressed="false"><small>LEVEL 03</small><strong>Solve it</strong><span>More choices, less help</span><em>Ready</em></button></div><p id="level-description" class="level-description"></p></div>
+            <div class="practice-modes" role="group" aria-label="Choose practice mode"><button type="button" id="blocks-mode" aria-pressed="true">▦ Build with blocks</button><button type="button" id="code-mode" aria-pressed="false">&lt;/&gt; Write code yourself</button></div>
+            <div id="blocks-workspace">
+            <div class="builder-grid"><div class="block-shelf"><div class="box-heading"><strong>CODE BLOCKS</strong><small>Tap to add</small></div><div id="block-palette" class="block-list"></div></div><div class="program-box"><div class="box-heading"><strong>YOUR PROGRAM</strong><button type="button" id="clear-program">Clear</button></div><div id="program-blocks" class="block-list program-list" aria-label="Your program blocks"></div></div></div>
+            <div class="preview"><span>JAVASCRIPT YOU BUILT</span><pre id="code-preview">// Your code appears here</pre></div>
+            </div>
+            <div id="code-workspace" hidden><label for="code-editor" class="editor-label">Write the JavaScript yourself</label><p class="editor-help">Use the lesson on the left as a reference. Type your own program and run it to check the output.</p><div class="editor-top"><span>practice.js</span><span>JavaScript</span></div><textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Your JavaScript program"></textarea><p class="editor-note">Your draft is saved in this browser for each lesson.</p></div>
+            <div class="feedback" id="feedback" role="status" aria-live="polite"><strong>Ready when you are</strong><p>Put the blocks in order, then run your program.</p></div>
+            <div class="practice-actions"><button type="button" class="text-button" id="hint-button">Show a hint</button><button type="button" class="primary-button" id="run-button">Run my program</button></div>
+            <div class="lesson-complete" id="lesson-complete" hidden><div><strong>✓ Lesson complete</strong><p>You made the idea work. Your next lesson is ready.</p></div><button type="button" id="next-lesson">Next lesson</button></div>
+          </section>
+        </div>
+        <section class="roadmap-note"><span>↗</span><div><strong>Ready to apply what you learned?</strong><p>Try the JavaScript Challenge series after your lessons. Both sections are in Daymark.</p></div><a href="challenges/index.html" class="roadmap-action">Open Challenges</a></section>
+        </div>
+        <div id="journey-overview" hidden>
+          <section class="hero">
+            <div class="hero-text"><div class="eyebrow"><span class="eyebrow-line"></span> YOUR JAVASCRIPT JOURNEY</div><h1>Small wins.<br><em>Real skills.</em></h1><p>Pick a chapter, see what you will build, and jump straight into a lesson with practice beside it.</p><div class="hero-actions"><a class="primary-link" id="hero-start" href="#">Start the first lesson</a><button type="button" class="ghost-button" id="explore-map">Explore chapters</button></div></div>
+            <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core"><span>JS</span><small>ZERO TO HERO</small></div><span class="orbit-star star-one">✦</span><span class="orbit-star star-two">✳</span><span class="orbit-star star-three">✦</span></div>
+            <div class="hero-footer"><span><strong>05</strong> interactive chapters ready</span><span><strong>27</strong> guided concept lessons</span><span><strong>28</strong> chapters in the roadmap</span></div>
+          </section>
+          <section id="chapter-map" class="map-section" aria-labelledby="map-title"><div class="section-head"><div><span class="eyebrow">THE FIRST MILESTONES</span><h2 id="map-title">Choose your next chapter</h2><p>Each card opens a short lesson list. Learn and code on the same screen.</p></div><div class="map-counter">01 <span>/ 05</span></div></div><div class="chapter-grid" id="chapter-grid"></div></section>
+          <section class="chapter-detail" id="chapter-detail" aria-live="polite"><div class="detail-header"><div><span class="eyebrow">SELECTED CHAPTER</span><h2 id="detail-title"></h2><p id="detail-count"></p></div><span class="detail-icon" id="detail-icon"></span></div><div class="detail-body"><div class="concept-list" id="concept-list"></div><aside class="detail-cta"><span class="cta-bolt">⚡</span><span class="eyebrow">LEARN BY DOING</span><h3>Read it.<br>Build it.<br>Try it again.</h3><p>Open any lesson for a working example, code blocks, your own editor, and three practice levels.</p><a class="primary-link" id="detail-start" href="#">Open first lesson</a></aside></div></section>
+          <section class="later-section" aria-labelledby="later-title"><div class="section-head"><div><span class="eyebrow">THE ROAD AHEAD</span><h2 id="later-title">More skills on the horizon</h2><p>A quick view of the remaining JavaScript chapters.</p></div><div class="later-actions"><button type="button" class="ghost-button" id="toggle-later" aria-expanded="false">Show all chapters</button><a class="ghost-button" href="#/learning-path/javascript/catalog">Browse source catalog</a></div></div><div class="later-grid" id="later-grid"></div></section>
+        </div>
+        <div id="chapter-lab-view" hidden></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="curriculum.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="catalog.js" defer></script>
+  <script src="overview.js" defer></script>
+  <script src="chapter-lab-data.js" defer></script>
+  <script src="chapter-lab.js" defer></script>
+</body>
+</html>
