@@ -171,7 +171,7 @@
       $('practice-summary').textContent = task.concept.summary;
       const lessonLink = $('practice-lesson-link');
       lessonLink.hidden = task.chapter.number > 5;
-      if (!lessonLink.hidden) lessonLink.href = `#/learning-path/javascript/lesson/${task.chapter.number}/${task.concept.id}`;
+      if (!lessonLink.hidden) lessonLink.href = `../index.html#/learning-path/javascript/lesson/${task.chapter.number}/${task.concept.id}`;
       $('practice-instruction').textContent = `After reading the concept, write your own small JavaScript example about ${task.concept.title.toLowerCase()}. Compare your approach with ${task.path.split('/').pop()}, then explain what you changed.`;
       $('practice-source').href = sourceLink(task.path);
       $('practice-code').value = saved.drafts[task.path] || '';
